@@ -108,6 +108,18 @@ tasks:
     cmds:
       - cargo test --workspace --all-targets --features {{.GUI_FEATURES}} {{.CLI_ARGS}}
 
+  playthroughs:
+    desc: "Search new winning runs for levels whose recorded run broke. Vars: LEVELS=\"3 9\", SECS=120, SEED=1."
+    deps: [submodules]
+    preconditions:
+      - sh: command -v cargo
+        msg: "cargo not found - install Rust from https://rustup.rs/"
+    env:
+      SECS: '{{.SECS | default "120"}}'
+      SEED: '{{.SEED | default "1"}}'
+    cmds:
+      - '{{if .LEVELS}}LEVELS="{{.LEVELS}}" {{end}}cargo test --release -p pop-rs --lib record_playthroughs -- --ignored --nocapture'
+
   fmt:
     desc: Format the hand-written Rust crates.
     aliases: [format]
