@@ -10,8 +10,8 @@
 //! The engine does no file I/O: when a new level is due it asks for it
 //! ([`World::wanted_level`]) and the host answers with [`World::enter`].
 //!
-//! Missing, because the vendored sources do not contain them: the music, and
-//! the title, prologue and epilogue pictures.
+//! The music and the title, prologue and epilogue pictures come from the game's
+//! disk ([`World::with_disk`]); without it the game does without them.
 
 // Rooms, tiles and strengths are small and range-checked before casting.
 #![allow(
@@ -23,6 +23,7 @@
 use pop_assets::bgdata::{
     Biome, CELL_WIDTH_BYTES, ROOM_HEIGHT_PX, ROOM_WIDTH_BYTES, SLICER_RET, SPIKE_EXT, SPIKE_RET,
 };
+use pop_assets::disk::{Pictures, SongData};
 use pop_assets::draz::image_table::ImageTable;
 use pop_assets::hires::{self, Frame, RenderMode};
 use pop_assets::level::{Level, Tile, TileKind, ROOM_WIDTH};
@@ -34,8 +35,10 @@ use crate::actor::{
     START_STRENGTH,
 };
 use crate::backend::InputState;
-use crate::sound::Sound;
-use crate::story::{Scene, Story, StoryArt};
+use crate::music::{Song, Songbook};
+use crate::sound::{Sound, CLOCK};
+use crate::story::{Scene, Slides, Step, Story, StoryArt};
+use crate::TICK;
 
 /// A loose floor's state byte when it falls out (`Ffalling`). Counts up from
 /// 1 once stepped on.
@@ -115,8 +118,8 @@ struct Moving {
 /// Top-level game mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// The vizier's scene and the demo take turns until a key is pressed.
-    /// The title pictures are not in the vendored sources.
+    /// The title pictures, the vizier's scene and the demo take turns until a
+    /// key is pressed.
     Title,
     /// In a level, or in the scene before it.
     Playing,
@@ -189,6 +192,15 @@ pub struct World {
     /// The story scene that plays now, and what the scenes are drawn with.
     story: Option<Story>,
     art: Option<StoryArt>,
+    /// The pictures that are shown now, and all of them.
+    slides: Option<Slides>,
+    pictures: Option<Pictures>,
+    songbook: Option<Songbook>,
+    /// The song that plays now, and how many have been so far.
+    song: Option<Playing>,
+    songs_begun: u32,
+    /// No music.
+    muted: bool,
     /// Previous frame's input, for key-press edge detection.
     prev: InputState,
     /// The player character. The room on screen is the one he is in.
@@ -264,6 +276,12 @@ impl SavedGame {
     }
 }
 
+/// A song that plays: its clicks, and for how many ticks yet.
+struct Playing {
+    clicks: Vec<u32>,
+    ticks: u32,
+}
+
 /// What a message says.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notice {
@@ -301,6 +319,12 @@ impl World {
             mode: Mode::Playing,
             story: None,
             art: None,
+            slides: None,
+            pictures: None,
+            songbook: None,
+            song: None,
+            songs_begun: 0,
+            muted: false,
             prev: InputState::default(),
             chtabs: Vec::new(),
         };
@@ -313,7 +337,8 @@ impl World {
         self.mode = Mode::Playing;
         self.kid.max_strength = START_STRENGTH;
         self.progress = Progress::default();
-        self.story = None;
+        (self.story, self.slides, self.song) = (None, None, None);
+        self.duel.cue = Some((Song::DANGER, 25));
         self.wanted = Some(1);
     }
 
@@ -339,6 +364,7 @@ impl World {
         self.progress.ticks = game.ticks;
         self.progress.reminder = usize::from(game.reminder);
         self.wanted = Some(game.level);
+        self.duel.cue = None;
         self.resumed = true;
     }
 
@@ -380,7 +406,7 @@ impl World {
     /// [`World::enter`].
     #[must_use]
     pub fn wanted_level(&self) -> Option<u8> {
-        self.wanted
+        self.wanted.filter(|_| self.song.is_none())
     }
 
     /// Go on in level `number` (`TOPCTRL.S LoadNextLevel`). `guards` are the
@@ -424,6 +450,18 @@ impl World {
     pub fn show_title(&mut self) {
         self.mode = Mode::Title;
         self.message = None;
+        self.wanted = None;
+        (self.song, self.duel.cue) = (None, None);
+        (self.story, self.slides) = (None, None);
+        if self.pictures.is_some() {
+            self.slides = Some(Slides::new(Slides::OPENING));
+        } else {
+            self.show_prologue();
+        }
+    }
+
+    /// The vizier's scene, or else straight on to the demo.
+    fn show_prologue(&mut self) {
         self.start_story(Scene::Prologue);
         if self.story.is_none() {
             self.wanted = Some(0);
@@ -443,21 +481,148 @@ impl World {
 
     /// One tick of a story scene; `skip` ends it.
     fn play_story(&mut self, skip: bool) {
+        let quiet = self.quiet();
         let Some(story) = &mut self.story else { return };
-        if story.tick(&mut self.duel.sounds) && !skip {
+        if self.song.is_some() && !skip {
+            story.burn();
             return;
         }
+        self.song = None;
+        let step = story.tick(&mut self.duel.sounds, quiet);
         let scene = story.scene();
-        if scene == Scene::Won {
-            // They stay together: the epilogue is not in the sources.
-            if skip {
-                self.show_title();
+        match step {
+            _ if skip => {}
+            Step::On => return,
+            Step::Sing(song) => return self.sing(song),
+            Step::Over => {}
+        }
+        match scene {
+            Scene::Won if self.pictures.is_some() => {
+                self.slides = Some(Slides::new(Slides::EPILOGUE));
             }
-            return;
+            // They stay together.
+            Scene::Won if !skip => return,
+            Scene::Won => return self.show_title(),
+            Scene::Prologue if self.pictures.is_some() => {
+                self.slides = Some(Slides::new(Slides::SUM_UP));
+            }
+            Scene::Prologue => self.wanted = Some(0), // the demo
+            Scene::Before(_) | Scene::Lost => {}
         }
         self.story = None;
-        if scene == Scene::Prologue {
-            self.wanted = Some(0); // the demo
+    }
+
+    /// One tick of the pictures before and after the game.
+    fn play_slides(&mut self, skip: bool) {
+        let quiet = self.quiet();
+        let Some(slides) = &mut self.slides else {
+            return;
+        };
+        if self.song.is_some() {
+            return;
+        }
+        match slides.tick(quiet) {
+            Step::On => {}
+            Step::Sing(song) => self.sing(song),
+            // The last picture stays until somebody wants to play again.
+            Step::Over if self.mode == Mode::Won => {
+                if skip {
+                    self.show_title();
+                }
+            }
+            Step::Over => {
+                // After the opening comes the scene, after that the demo.
+                let opening = slides.is_opening();
+                self.slides = None;
+                if opening {
+                    self.show_prologue();
+                } else {
+                    self.wanted = Some(0);
+                }
+            }
+        }
+    }
+
+    // --- Music --------------------------------------------------------------
+
+    /// Attach the songs and pictures from the game's disk. Chainable.
+    #[must_use]
+    pub fn with_disk(mut self, songs: SongData, pictures: Pictures) -> Self {
+        self.songbook = Some(Songbook::new(songs));
+        self.pictures = Some(pictures);
+        self
+    }
+
+    /// Turn the music off or on. The song that plays ends.
+    pub fn mute_music(&mut self, off: bool) {
+        self.muted = off;
+        if off {
+            self.song = None;
+        }
+    }
+
+    /// The song that plays now: its number in the order they were started, and
+    /// the clock cycles from one click to the next
+    /// ([`crate::sound::play_clicks`]).
+    #[must_use]
+    pub fn song(&self) -> Option<(u32, &[u32])> {
+        let playing = self.song.as_ref()?;
+        Some((self.songs_begun, &playing.clicks))
+    }
+
+    fn quiet(&self) -> bool {
+        self.muted || self.songbook.is_none()
+    }
+
+    /// Start a song; everything waits for it.
+    fn sing(&mut self, song: Song) {
+        if let Some(book) = self.songbook.as_ref().filter(|_| !self.muted) {
+            let clicks = book.clicks(song);
+            let cycles: u64 = clicks.iter().map(|&c| u64::from(c)).sum();
+            let ticks = cycles * 1000 / u64::from(CLOCK) / TICK.as_millis() as u64;
+            let ticks = u32::try_from(ticks).unwrap_or(u32::MAX);
+            self.song = Some(Playing { clicks, ticks });
+            self.songs_begun = self.songs_begun.wrapping_add(1);
+        }
+    }
+
+    /// Play the song that is due, if everybody stands still (`SONGCUES`).
+    fn sing_on_cue(&mut self) {
+        if self.quiet() || self.number == 0 {
+            self.duel.cue = None;
+        }
+        let Some((song, ticks)) = self.duel.cue else {
+            return;
+        };
+        if ticks == 0 {
+            self.duel.cue = None;
+            return;
+        }
+        self.duel.cue = Some((song, ticks - 1));
+        // Once he is on the stairs only one song is played.
+        if self.kid.frame == 0 && self.wanted.is_none() {
+            return;
+        }
+        let still =
+            |who: &Actor| matches!(who.frame, 0 | 15 | 229 | 109 | 171 | 166 | 185 | 177 | 178);
+        let foe = self.foe.as_ref();
+        let near = foe.filter(|foe| foe.room == self.seen);
+        let fast = |m: &Moving| {
+            let kind = self.level.rooms[usize::from(m.room) - 1].tiles[m.tile].kind;
+            let fast = [TileKind::LooseFloor, TileKind::Spikes, TileKind::Slicer];
+            m.room == self.seen && fast.contains(&kind)
+        };
+        let change = self.kid.change | foe.map_or(0, |foe| foe.change);
+        if still(&self.kid)
+            && near.is_none_or(still)
+            && !self.moving.iter().any(fast)
+            && self.slabs.is_empty()
+            && self.kid.flash.1 == 0
+            && self.merge_ticks == 0
+            && (change == 0 || self.duel.merged)
+        {
+            self.duel.cue = None;
+            self.sing(song);
         }
     }
 
@@ -482,6 +647,7 @@ impl World {
         self.duel = Duel {
             has_sword: self.number != 1,
             seed: self.duel.seed,
+            cue: self.duel.cue.filter(|cue| cue.0 == Song::DANGER),
             ..Duel::default()
         };
         (self.exit_open, self.merge_ticks, self.cut_ticks) = (0, 0, 2);
@@ -587,9 +753,11 @@ impl World {
         self.duel.sounds.clear();
         let fresh = pressed(input) && !pressed(self.prev);
         match self.mode {
-            _ if self.wanted.is_some() => {} // waiting for the host
-            Mode::Title if fresh => self.new_game(),
+            Mode::Title if fresh && self.wanted.is_none() => self.new_game(),
+            _ if self.slides.is_some() => self.play_slides(fresh),
             _ if self.story.is_some() => self.play_story(fresh),
+            _ if self.song.is_some() => {}   // the game waits
+            _ if self.wanted.is_some() => {} // waiting for the host
             Mode::Title => self.play(NO_INPUT),
             Mode::Lost => self.show_title(),
             Mode::Won => {
@@ -610,6 +778,12 @@ impl World {
             }
         }
         self.prev = input;
+        if let Some(playing) = &mut self.song {
+            playing.ticks = playing.ticks.saturating_sub(1);
+            if playing.ticks == 0 {
+                self.song = None;
+            }
+        }
     }
 
     /// One tick of the level (`TOPCTRL.S NextFrame`).
@@ -671,6 +845,7 @@ impl World {
         if self.number == 0 && gone {
             self.show_title();
         }
+        self.sing_on_cue();
     }
 
     /// Let the characters do something, then have it work on the level.
@@ -744,6 +919,7 @@ impl World {
             if let Some(shadow) = &self.foe {
                 self.kid.merge_into(shadow);
                 self.merge_ticks = MERGE_TICKS;
+                self.duel.cue = Some((Song::REJOIN, 85));
             }
         }
         self.foe.take_if(|foe| foe.gone);
@@ -789,6 +965,16 @@ impl World {
         };
         let from = self.kid.room;
         match (self.number, from, way) {
+            // Towards the mirror, once it is there; and to the vizier.
+            (4, 11, Exit::Left)
+                if self.kid.row == 0 && !matches!(self.exit_open, 0 | THEME_PLAYED) =>
+            {
+                self.duel.cue = Some((Song::DANGER, 50));
+                self.exit_open = THEME_PLAYED;
+            }
+            (13, 3, Exit::Right) if self.exit_open == 0 => {
+                self.duel.cue = Some((Song::JAFFAR, 25));
+            }
             (3, 7, Exit::Left) => {
                 self.progress.milestone = true;
                 self.progress.strength = self.kid.max_strength;
@@ -883,7 +1069,13 @@ impl World {
                     self.foe = Some(Actor::shadow(12, room, &mut self.duel));
                 }
             }
-            (6, 1) => self.foe = Some(Actor::shadow(6, room, &mut self.duel)),
+            (6, 1) => {
+                if self.exit_open != THEME_PLAYED {
+                    self.duel.cue = Some((Song::DANGER, 50));
+                    self.exit_open = THEME_PLAYED;
+                }
+                self.foe = Some(Actor::shadow(6, room, &mut self.duel));
+            }
             (5, 24) => {
                 if kind(3) == TileKind::Flask {
                     self.foe = Some(Actor::shadow(5, room, &mut self.duel));
@@ -930,6 +1122,13 @@ impl World {
             12 => self.kid.room == 23,
             _ => false,
         };
+        if self.kid.upstairs && self.wanted.is_none() {
+            self.duel.cue = match self.number {
+                13 => self.duel.cue,
+                4 => Some((Song::SHADOW, 25)),
+                _ => Some((Song::UPSTAIRS, 25)),
+            };
+        }
         if done || self.kid.upstairs {
             self.wanted = Some(self.number + 1);
         }
@@ -976,7 +1175,7 @@ impl World {
         }
         if self.kid.is_done_for() {
             let asked = matches!(self.message, Some((Notice::Continue, _)));
-            if !asked && self.number != 0 {
+            if !asked && self.number != 0 && self.duel.cue.is_none() {
                 self.message = Some((Notice::Continue, CONTINUE_TICKS.0));
             }
         }
@@ -1272,6 +1471,7 @@ impl World {
                 noise = Some(Sound::RaisingExit);
                 if open {
                     noise = Some(Sound::GateDown);
+                    self.duel.cue = Some((Song::STAIRS, 15));
                     self.exit_open = 1;
                     if self.number == 4 {
                         if let Some(mirror) = self.tile_mut(4, 4) {
@@ -1412,6 +1612,9 @@ impl World {
     /// level (shouldn't happen for a valid level).
     #[must_use]
     pub fn render(&self, mode: RenderMode) -> Option<Frame> {
+        if let (Some(slides), Some(pictures)) = (&self.slides, &self.pictures) {
+            return slides.render(pictures, mode);
+        }
         if let (Some(story), Some(art)) = (&self.story, &self.art) {
             return story.render(art, &self.chtabs, mode);
         }
@@ -1533,6 +1736,9 @@ impl World {
         }
     }
 }
+
+/// `exit_open` once the theme that goes with a place has been played.
+const THEME_PLAYED: u8 = 77;
 
 /// How long the demo runs (`EndDemo`).
 const DEMO_TICKS: u8 = 233;
@@ -2055,6 +2261,80 @@ mod tests {
             assert_eq!(state_at(&w, col, 2).kind == TileKind::Rubble, hits);
             assert_eq!(w.kid.strength, if hits { 2 } else { 3 });
         }
+    }
+
+    /// A disk on which every song is one note and every picture is black.
+    fn with_disk(w: World) -> World {
+        let mut song = vec![0; 0x400];
+        for n in 0..0x20 {
+            (song[n], song[n + 0x68]) = (0xf0 - 2, 0xd0);
+        }
+        song[0xf0..0xf8].copy_from_slice(&[30 << 2, 0x3f, 1, 0x80, 0, 0, 0, 0]);
+        let black = || vec![0; 80 * 192];
+        let songs = SongData {
+            title: song.clone(),
+            game: song.clone(),
+            epilogue: song,
+        };
+        let pictures = Pictures {
+            palace: black(),
+            presents: black(),
+            byline: black(),
+            title: black(),
+            prologue: black(),
+            sum_up: black(),
+            epilogue: black(),
+        };
+        w.with_disk(songs, pictures)
+    }
+
+    #[test]
+    fn the_game_waits_for_a_song() {
+        let flat = || room(["          ", "          ", "=========="], 4, 2, false);
+        let mut w = with_disk(flat());
+        run(&mut w, NONE, 5);
+        w.duel.cue = Some((Song::POTION, 25));
+        w.tick(NONE);
+        let (first, before) = (w.song().expect("plays").0, w.kid.x);
+        run(&mut w, RIGHT, 10);
+        assert_eq!(w.kid.x, before, "he waits");
+        while w.song().is_some() {
+            w.tick(NONE);
+        }
+        run(&mut w, RIGHT, 10);
+        assert_ne!(w.kid.x, before);
+        // Not while he moves, and forgotten when it takes too long.
+        w.duel.cue = Some((Song::POTION, 3));
+        run(&mut w, RIGHT, 2);
+        assert!(w.song().is_none());
+        w.duel.cue = Some((Song::POTION, 25));
+        w.mute_music(true);
+        run(&mut w, NONE, 40);
+        assert_eq!((w.song().is_none(), w.duel.cue), (true, None));
+        w.mute_music(false);
+        w.duel.cue = Some((Song::POTION, 25));
+        run(&mut w, NONE, 2);
+        assert_eq!(w.song().expect("the next one").0, first + 1);
+    }
+
+    #[test]
+    fn the_opening_runs_through_to_the_demo() {
+        let mut w = with_disk(load(1));
+        w.show_title();
+        let mut songs = 0;
+        while w.wanted_level().is_none() {
+            assert!(w.frame < 5000);
+            w.tick(NONE);
+            songs = w.songs_begun;
+        }
+        // No princess here, as she has no pictures in this test.
+        assert_eq!((w.wanted_level(), songs), (Some(0), 4));
+
+        w.finish(Mode::Won, Scene::Won);
+        w.slides = Some(Slides::new(Slides::EPILOGUE));
+        run(&mut w, NONE, 1000);
+        assert_eq!((w.mode, w.songs_begun), (Mode::Won, 6));
+        assert_eq!(w.render(RenderMode::NtscColor).unwrap().width, 560);
     }
 
     #[test]

@@ -1,8 +1,11 @@
 //! The scenes in the princess's room: before the game, between some of the
 //! levels, and at the end (`SUBS.S PLAYCUT`).
 //!
-//! The songs are not in the vendored sources, so the scenes wait as long as
-//! the original does with its music switched off.
+//! Everything stands still while a song plays, except for what burns, runs
+//! or twinkles. Without music the scenes wait a little instead, as the
+//! original does with its music switched off.
+//!
+//! The [`Slides`] before and after them are pictures from the game's disk.
 
 // Everything on the 280x192 screen is small and range-checked before casting.
 #![allow(
@@ -12,11 +15,13 @@
 )]
 
 use pop_assets::bgdata::{ROOM_HEIGHT_PX, ROOM_WIDTH_BYTES};
+use pop_assets::disk::Pictures;
 use pop_assets::draz::image_table::{Image, ImageTable};
 use pop_assets::hires::{self, Frame, RenderMode};
 use pop_assets::sprite;
 
 use crate::actor::{Actor, Who};
+use crate::music::Song;
 use crate::sound::Sound;
 
 /// What the scenes are drawn with.
@@ -49,6 +54,8 @@ const FLOOR: i32 = 151;
 enum Cue {
     /// Let this many ticks pass.
     Play(u8),
+    /// Play the song, or let this many ticks pass.
+    Sing(Song, u8),
     /// She takes her place: x, height above [`FLOOR`], facing left, doing.
     Princess(i32, i32, bool, &'static str),
     /// The other one does.
@@ -65,23 +72,30 @@ enum Cue {
     Sand,
     Flash,
 }
-use Cue::{Do, Flash, Glass, GlassNow, Leave, Other, Play, Princess, Sand, She};
+use Cue::{Do, Flash, Glass, GlassNow, Leave, Other, Play, Princess, Sand, She, Sing};
 
 /// The vizier starts the hourglass.
 const PROLOGUE: &[Cue] = &[
     Other(Who::Vizier, 197, 0, "Vstand"),
     Princess(120, 0, true, "Pstand"),
-    Play(15),
+    Play(2),
+    Sing(Song::PRINCESS, 8),
+    Play(5),
     She("Palert"),
-    Play(14),
+    Play(9),
+    Sing(Song::SQUEAK, 0),
+    Play(5),
     Do("Vwalk"),
     Play(6),
     Do("Vstop"),
-    Play(20),
+    Play(4),
+    Sing(Song::VIZIER, 12),
+    Play(4),
     Do("Vwalk"),
     Play(30),
     Do("Vstop"),
-    Play(29),
+    Play(4),
+    Sing(Song::BUILDUP, 25),
     Do("Vraise"),
     Play(1),
     She("Pback"),
@@ -90,16 +104,29 @@ const PROLOGUE: &[Cue] = &[
     Flash,
     Play(5),
     Sand,
-    Play(8),
+    Sing(Song::MAGIC, 8),
     Do("Vexit"),
     Play(17),
     Glass(1),
     Play(12),
     She("Pslump"),
-    Play(48),
+    Play(28),
+    Sing(Song::START_TIMER, 20),
 ];
-const WAITING: &[Cue] = &[GlassNow, Sand, Princess(120, 0, false, "Pstand"), Play(52)];
-const LYING_DOWN: &[Cue] = &[GlassNow, Sand, Princess(89, 0, true, "Plie"), Play(52)];
+const WAITING: &[Cue] = &[
+    GlassNow,
+    Sand,
+    Princess(120, 0, false, "Pstand"),
+    Play(2),
+    Sing(Song::TIMER, 50),
+];
+const LYING_DOWN: &[Cue] = &[
+    GlassNow,
+    Sand,
+    Princess(89, 0, true, "Plie"),
+    Play(2),
+    Sing(Song::HEARTBEAT, 50),
+];
 const MOUSE_RETURNS: &[Cue] = &[
     GlassNow,
     Sand,
@@ -115,9 +142,11 @@ const LITTLE_TIME: &[Cue] = &[
     GlassNow,
     Sand,
     Princess(160, 0, true, "Pstand"),
-    Play(52),
+    Play(2),
+    Sing(Song::HEARTBEAT, 50),
     She("Palert"),
-    Play(32),
+    Play(12),
+    Sing(Song::DANGER, 20),
 ];
 const MOUSE_LEAVES: &[Cue] = &[
     GlassNow,
@@ -130,9 +159,9 @@ const MOUSE_LEAVES: &[Cue] = &[
     She("Prise"),
     Play(20),
     Leave,
-    Play(50),
+    Sing(Song::HEARTBEAT, 50),
 ];
-const TOO_LATE: &[Cue] = &[Glass(8), Sand, Play(102)];
+const TOO_LATE: &[Cue] = &[Glass(8), Sand, Play(2), Sing(Song::TRAGIC, 0), Play(100)];
 const TOGETHER: &[Cue] = &[
     Princess(136, 2, true, "Pwaiting"),
     Play(8),
@@ -144,6 +173,7 @@ const TOGETHER: &[Cue] = &[
     Play(2),
     Leave,
     Play(9),
+    Sing(Song::EMBRACE, 0),
     Other(Who::Mouse, 199, 2, "Mscurry"),
     Play(12),
     Do("Mclimb"),
@@ -225,26 +255,27 @@ impl Story {
         self.scene
     }
 
-    /// Advance one tick; `false` once it is over.
-    pub fn tick(&mut self, sounds: &mut Vec<Sound>) -> bool {
+    /// Advance one tick. Without music (`quiet`) no song is asked for.
+    pub fn tick(&mut self, sounds: &mut Vec<Sound>, quiet: bool) -> Step {
         self.flash = self.flash.saturating_sub(1);
         while self.wait == 0 {
-            let Some(&cue) = self.cues.next() else {
-                return false;
-            };
-            self.follow(cue);
+            match self.cues.next() {
+                None => return Step::Over,
+                Some(&Sing(song, _)) if !quiet => return Step::Sing(song),
+                Some(&cue) => self.follow(cue),
+            }
         }
         self.wait -= 1;
         for who in [&mut self.other, &mut self.princess].into_iter().flatten() {
             who.act_out(sounds);
         }
         self.burn();
-        true
+        Step::On
     }
 
     fn follow(&mut self, cue: Cue) {
         match cue {
-            Play(ticks) => self.wait = ticks,
+            Play(ticks) | Sing(_, ticks) => self.wait = ticks,
             Princess(x, up, left, does) => {
                 self.princess = Some(Actor::on_stage(Who::Princess, x, FLOOR - up, left, does));
             }
@@ -261,8 +292,9 @@ impl Story {
         }
     }
 
-    /// The torches burn, the sand runs, a star may twinkle.
-    fn burn(&mut self) {
+    /// The torches burn, the sand runs, a star may twinkle: all that goes on
+    /// during a song.
+    pub fn burn(&mut self) {
         for i in 0..self.flames.len() {
             let next = usize::from(self.random());
             let now = self.flames[i];
@@ -348,6 +380,111 @@ impl Story {
     }
 }
 
+/// What a scene or the slides come to in a tick.
+pub(crate) enum Step {
+    On,
+    Over,
+    /// Play this song before going on.
+    Sing(Song),
+}
+
+/// A picture of [`Pictures`].
+#[derive(Clone, Copy)]
+pub(crate) enum Picture {
+    Palace,
+    Presents,
+    Byline,
+    Title,
+    Prologue,
+    SumUp,
+    Epilogue,
+    Black,
+}
+
+/// A picture, the song that plays while it is shown, and how long it stays, or
+/// how long without the song.
+pub(crate) type Slide = (Picture, Option<Song>, u8);
+
+/// Pictures shown one after the other (`MASTER.S`).
+pub(crate) struct Slides {
+    coming: std::slice::Iter<'static, Slide>,
+    now: Picture,
+    wait: u8,
+    opening: bool,
+}
+
+impl Slides {
+    /// Before the vizier's scene (`ATTRACTLOOP`).
+    pub const OPENING: &'static [Slide] = &[
+        (Picture::Palace, None, 24),
+        (Picture::Presents, Some(Song::PRESENTS), 44),
+        (Picture::Palace, None, 23),
+        (Picture::Byline, Some(Song::BYLINE), 44),
+        (Picture::Palace, None, 21),
+        (Picture::Title, Some(Song::TITLE), 76),
+        (Picture::Prologue, Some(Song::PROLOGUE), 136),
+    ];
+    /// Between that scene and the demo.
+    pub const SUM_UP: &'static [Slide] = &[
+        (Picture::SumUp, Some(Song::SUM_UP), 136),
+        (Picture::Palace, None, 11),
+        (Picture::Title, None, 87),
+    ];
+    /// The end (`EPILOG`).
+    pub const EPILOGUE: &'static [Slide] = &[
+        (Picture::Epilogue, Some(Song::EPILOGUE), 136),
+        (Picture::Epilogue, None, 7),
+        (Picture::Palace, None, 34),
+        (Picture::Palace, Some(Song::CURTAIN), 0),
+        (Picture::Palace, None, 27),
+        (Picture::Black, None, 1),
+    ];
+
+    pub fn new(slides: &'static [Slide]) -> Self {
+        Self {
+            opening: std::ptr::eq(slides, Self::OPENING),
+            coming: slides.iter(),
+            now: Picture::Black,
+            wait: 0,
+        }
+    }
+
+    /// Whether these are those before the vizier's scene.
+    pub fn is_opening(&self) -> bool {
+        self.opening
+    }
+
+    /// Advance one tick. Without music (`quiet`) no song is asked for.
+    pub fn tick(&mut self, quiet: bool) -> Step {
+        while self.wait == 0 {
+            let Some(&(picture, song, ticks)) = self.coming.next() else {
+                return Step::Over;
+            };
+            self.now = picture;
+            if let Some(song) = song.filter(|_| !quiet) {
+                return Step::Sing(song);
+            }
+            self.wait = ticks;
+        }
+        self.wait -= 1;
+        Step::On
+    }
+
+    pub fn render(&self, pictures: &Pictures, mode: RenderMode) -> Option<Frame> {
+        let screen = match self.now {
+            Picture::Palace => &pictures.palace,
+            Picture::Presents => &pictures.presents,
+            Picture::Byline => &pictures.byline,
+            Picture::Title => &pictures.title,
+            Picture::Prologue => &pictures.prologue,
+            Picture::SumUp => &pictures.sum_up,
+            Picture::Epilogue => &pictures.epilogue,
+            Picture::Black => &vec![0; pictures.palace.len()],
+        };
+        hires::render_double(screen, mode)
+    }
+}
+
 /// How an image is put on the screen (`OPACITY`).
 #[derive(Clone, Copy)]
 enum How {
@@ -407,9 +544,8 @@ mod tests {
                 let Some(mut story) = Story::new(scene, minutes) else {
                     continue;
                 };
-                let ticks = (0..1000)
-                    .take_while(|_| story.tick(&mut Vec::new()))
-                    .count();
+                let on = |story: &mut Story| matches!(story.tick(&mut Vec::new(), true), Step::On);
+                let ticks = (0..1000).take_while(|_| on(&mut story)).count();
                 assert!((50..400).contains(&ticks), "{scene:?}: {ticks}");
                 played += 1;
             }

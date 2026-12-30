@@ -1,7 +1,6 @@
 //! The sound effects (`SOUND.S`): square waves the original clicks out on
 //! the Apple II speaker.
-//!
-//! Not in: the music. Its player is in the sources, the songs are not.
+//! The music is in [`crate::music`].
 
 /// A sound effect (`SOUNDNAMES.S`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,18 +53,40 @@ impl Sound {
     /// The sound as mono samples at `rate` Hz.
     #[must_use]
     pub fn samples(self, rate: u32) -> Vec<f32> {
-        let mut samples = Vec::new();
-        let (mut level, mut cycles) = (VOLUME, 0u64);
-        for &(pitch, clicks) in self.tones() {
-            for _ in 0..clicks {
-                cycles += u64::from(cycles_between_clicks(pitch));
-                let end = cycles * u64::from(rate) / u64::from(CLOCK);
-                samples.resize(usize::try_from(end).unwrap_or(0), level);
-                level = -level;
-            }
-        }
-        samples
+        let tones = self.tones().iter();
+        let clicks = tones.flat_map(|&(pitch, clicks)| {
+            std::iter::repeat_n(cycles_between_clicks(pitch), clicks.into())
+        });
+        click(clicks, [VOLUME, -VOLUME], rate)
     }
+}
+
+/// A song ([`crate::World::song`]) as mono samples at `rate` Hz.
+#[must_use]
+pub fn play_clicks(clicks: &[u32], rate: u32) -> Vec<f32> {
+    click(clicks.iter().copied(), [0.0, 2.0 * VOLUME], rate)
+}
+
+/// Move the speaker from one of the two `levels` to the other after each of
+/// `clicks`, which are clock cycles. A sample is the average over its time, so
+/// that pulses shorter than that still count.
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn click(clicks: impl Iterator<Item = u32>, levels: [f32; 2], rate: u32) -> Vec<f32> {
+    let step = f64::from(CLOCK) / f64::from(rate);
+    let mut samples = Vec::new();
+    // Of the sample being made: what it adds up to, and how long it lacks.
+    let (mut sum, mut lacks) = (0.0, step);
+    for (cycles, level) in clicks.zip(levels.into_iter().cycle()) {
+        let mut cycles = f64::from(cycles);
+        while cycles >= lacks {
+            samples.push(((sum + f64::from(level) * lacks) / step) as f32);
+            cycles -= lacks;
+            (sum, lacks) = (0.0, step);
+        }
+        sum += f64::from(level) * cycles;
+        lacks -= cycles;
+    }
+    samples
 }
 
 /// What the loop in `tone` takes from one click to the next.
@@ -77,6 +98,16 @@ fn cycles_between_clicks(pitch: u16) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_pulses_still_count() {
+        // A pulse of a tenth of a sample, in the middle of three.
+        let step = CLOCK / 10_000;
+        let samples = play_clicks(&[step + step / 2, step / 10, 2 * step], 10_000);
+        assert_eq!(samples.len(), 3);
+        assert!(samples[0] == 0.0 && samples[2] == 0.0);
+        assert!((samples[1] - 0.2 * VOLUME).abs() < 0.01 * VOLUME);
+    }
 
     #[test]
     fn tones_have_the_original_length() {

@@ -2,12 +2,81 @@
 //! each a train of short pulses on the Apple II speaker.
 //!
 //! The songs themselves are not in the vendored sources, only on the game's
-//! disk (`pop_assets::disk`).
+//! disk ([`pop_assets::disk`]).
+
+use pop_assets::disk::SongData;
 
 use crate::sound;
 
 /// A set of songs: 1 KB as the game keeps it at `$d000`.
 pub struct Songs(Vec<u8>);
+
+/// All the songs of the game.
+pub(crate) struct Songbook {
+    title: Songs,
+    game: Songs,
+    epilogue: Songs,
+}
+
+/// A song, by its number in one of the sets (`SOUNDNAMES.S`, `MASTER.S`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Song {
+    Title(u8),
+    Game(u8),
+    Epilogue(u8),
+}
+
+impl Song {
+    pub const ACCIDENT: Self = Self::Game(1);
+    pub const HEROIC: Self = Self::Game(2);
+    pub const DANGER: Self = Self::Game(3);
+    pub const SWORD: Self = Self::Game(4);
+    pub const REJOIN: Self = Self::Game(5);
+    pub const SHADOW: Self = Self::Game(6);
+    pub const VICTORY: Self = Self::Game(7);
+    pub const STAIRS: Self = Self::Game(8);
+    pub const UPSTAIRS: Self = Self::Game(9);
+    pub const JAFFAR: Self = Self::Game(10);
+    pub const POTION: Self = Self::Game(11);
+    pub const SHORT_POTION: Self = Self::Game(12);
+    pub const TIMER: Self = Self::Game(13);
+    pub const TRAGIC: Self = Self::Game(14);
+    pub const EMBRACE: Self = Self::Game(15);
+    pub const HEARTBEAT: Self = Self::Game(16);
+
+    pub const PRESENTS: Self = Self::Title(1);
+    pub const BYLINE: Self = Self::Title(2);
+    pub const TITLE: Self = Self::Title(3);
+    pub const PROLOGUE: Self = Self::Title(4);
+    pub const SUM_UP: Self = Self::Title(5);
+    pub const PRINCESS: Self = Self::Title(7);
+    pub const SQUEAK: Self = Self::Title(8);
+    pub const VIZIER: Self = Self::Title(9);
+    pub const BUILDUP: Self = Self::Title(10);
+    pub const MAGIC: Self = Self::Title(11);
+    pub const START_TIMER: Self = Self::Title(12);
+
+    pub const EPILOGUE: Self = Self::Epilogue(1);
+    pub const CURTAIN: Self = Self::Epilogue(2);
+}
+
+impl Songbook {
+    pub fn new(data: SongData) -> Self {
+        Self {
+            title: Songs::new(data.title),
+            game: Songs::new(data.game),
+            epilogue: Songs::new(data.epilogue),
+        }
+    }
+
+    pub fn clicks(&self, song: Song) -> Vec<u32> {
+        match song {
+            Song::Title(n) => self.title.clicks(n),
+            Song::Game(n) => self.game.clicks(n),
+            Song::Epilogue(n) => self.epilogue.clicks(n),
+        }
+    }
+}
 
 /// Where in memory the songs expect to be.
 const BASE: u16 = 0xd000;

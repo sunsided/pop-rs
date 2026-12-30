@@ -12,13 +12,14 @@
 //! The arrow keys move him, Shift is the button. The other keys are those of
 //! the original (`SPECIALK.S LegitKeys`): Esc freezes the game, and Esc again
 //! moves it on by one tick; Space shows the time left; Ctrl-A starts the level
-//! over and Ctrl-R the whole game; Ctrl-S turns the sound off and on; Ctrl-G
+//! over and Ctrl-R the whole game; Ctrl-S turns the sound off and on, Ctrl-N the
+//! music; Ctrl-G
 //! saves the game (from level 3 on) and Ctrl-L, during the title sequence,
 //! goes on with it; typing SKIP leads to the next level (up to 4).
 
 use std::num::NonZero;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use anyhow::anyhow;
 use clap::Args as ClapArgs;
@@ -26,15 +27,17 @@ use eframe::egui::{self, Color32, ColorImage, Pos2, Rect, Stroke, TextureHandle,
 
 use pop_assets::bgdata::Biome;
 use pop_assets::discovery;
+use pop_assets::disk::Disk;
 use pop_assets::draz::image_table::ImageTable;
 use pop_assets::draz::screen;
 use pop_assets::hires::RenderMode;
 use pop_assets::level::Level;
 use pop_assets::scene::BiomeTables;
 use pop_rs::backend::InputState;
-use pop_rs::{Mode, PrinceDebug, SavedGame, Sound, StoryArt, World};
+use pop_rs::sound::play_clicks;
+use pop_rs::{Mode, PrinceDebug, SavedGame, Sound, StoryArt, World, TICK};
 use rodio::buffer::SamplesBuffer;
-use rodio::{DeviceSinkBuilder, MixerDeviceSink};
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, Player};
 
 /// Arguments for the `play` subcommand.
 #[derive(Debug, ClapArgs)]
@@ -47,6 +50,10 @@ pub struct Args {
     /// opening scene and the demo play until a key is pressed.
     #[arg(long)]
     pub level: Option<u8>,
+    /// Image of the game's 3.5" disk (`.po` or `.2mg`), for the music and the
+    /// title pictures.
+    #[arg(long, value_name = "IMAGE")]
+    pub disk: Option<PathBuf>,
     /// Render in monochrome instead of the NTSC artifact palette.
     #[arg(long)]
     pub mono: bool,
@@ -81,6 +88,10 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     match load_story(&root) {
         Ok(art) => world = world.with_story(art),
         Err(e) => eprintln!("no story scenes: {e:#}"),
+    }
+    if let Some(path) = &args.disk {
+        let disk = Disk::from_file(path).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+        world = world.with_disk(disk.songs(), disk.pictures()?);
     }
     if args.level.is_none() {
         world.show_title();
@@ -178,15 +189,9 @@ const FRAME_W: u16 = 280;
 const FRAME_H: u16 = 192;
 const DEFAULT_SCALE: f32 = 3.0;
 
-/// Fixed logic-tick cadence. egui may call `update` at the display
-/// refresh rate (often 60–144 Hz), but the game logic must advance at a
-/// deterministic, host-independent rate, so `update` steps the world at
-/// most once per `TICK`. ~18 Hz, close to POP's ~17 fps logic rate (#82);
-/// pinned exactly when the controller's timing is tuned (#94).
-const TICK: Duration = Duration::from_millis(55);
-
 /// eframe application: owns the engine and the GPU texture for the
 /// current frame, re-uploading only when the displayed room changes.
+#[allow(clippy::struct_excessive_bools)] // independent switches
 struct GameApp {
     /// Where the next levels are loaded from.
     root: PathBuf,
@@ -205,8 +210,11 @@ struct GameApp {
     debug: bool,
     /// Frozen until a key is pressed.
     paused: bool,
-    /// The sound is off.
+    /// The sound is off, or only the music.
     muted: bool,
+    no_music: bool,
+    /// The song that plays, and its number ([`World::song`]).
+    song: Option<(u32, Player)>,
     /// The last letters typed, for the magic word.
     typed: String,
 }
@@ -236,6 +244,9 @@ fn read_save() -> anyhow::Result<SavedGame> {
     SavedGame::from_bytes(&bytes).ok_or_else(|| anyhow!("{} is damaged", path.display()))
 }
 
+const MONO: NonZero<u16> = NonZero::new(1).unwrap();
+const RATE: NonZero<u32> = NonZero::new(44_100).unwrap();
+
 /// Without a sound device the game is silent.
 fn open_speaker() -> Option<MixerDeviceSink> {
     let mut speaker = DeviceSinkBuilder::open_default_sink()
@@ -258,6 +269,8 @@ impl GameApp {
             debug: false,
             paused: false,
             muted: false,
+            no_music: false,
+            song: None,
             typed: String::new(),
         }
     }
@@ -297,6 +310,7 @@ impl GameApp {
                 egui::Key::A if ctrl => self.world.restart(),
                 egui::Key::R if ctrl => self.world.show_title(),
                 egui::Key::S if ctrl => self.muted = !self.muted,
+                egui::Key::N if ctrl => self.no_music = !self.no_music,
                 egui::Key::G => match self.world.save().map(write_save) {
                     Some(Ok(())) => {}
                     Some(Err(e)) => eprintln!("cannot save the game: {e:#}"),
@@ -309,6 +323,7 @@ impl GameApp {
                 _ => {}
             }
         }
+        self.world.mute_music(self.muted || self.no_music);
         for letter in typed.chars() {
             self.typed.push(letter);
             if self.typed.ends_with("SKIP") {
@@ -325,8 +340,6 @@ impl GameApp {
 
     /// Play `sounds` one after the other, like the original.
     fn play_sounds(&self, sounds: &[Sound]) {
-        const MONO: NonZero<u16> = NonZero::new(1).unwrap();
-        const RATE: NonZero<u32> = NonZero::new(44_100).unwrap();
         let samples: Vec<f32> = sounds.iter().flat_map(|s| s.samples(RATE.get())).collect();
         if let Some(speaker) = self
             .speaker
@@ -334,6 +347,30 @@ impl GameApp {
             .filter(|_| !samples.is_empty() && !self.muted)
         {
             speaker.mixer().add(SamplesBuffer::new(MONO, RATE, samples));
+        }
+    }
+
+    /// Start or stop the song as the engine has it. It pauses with the game.
+    fn play_song(&mut self) {
+        let playing = self.world.song();
+        let now = playing.map(|(number, _)| number);
+        if self.song.as_ref().map(|(number, _)| *number) != now {
+            // Dropping the player stops it.
+            self.song = playing
+                .zip(self.speaker.as_ref())
+                .map(|((number, clicks), speaker)| {
+                    let player = Player::connect_new(speaker.mixer());
+                    let samples = play_clicks(clicks, RATE.get());
+                    player.append(SamplesBuffer::new(MONO, RATE, samples));
+                    (number, player)
+                });
+        }
+        if let Some((_, player)) = &self.song {
+            if self.paused {
+                player.pause();
+            } else {
+                player.play();
+            }
         }
     }
 
@@ -389,6 +426,8 @@ impl eframe::App for GameApp {
             // every tick — not just when the room changes.
             self.refresh_texture(ctx);
         }
+
+        self.play_song();
 
         egui::CentralPanel::default()
             .frame(egui::Frame::none().fill(Color32::BLACK))

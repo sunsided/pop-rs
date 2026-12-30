@@ -11,6 +11,7 @@ use super::{
     col_at, col_edge, floor_y, has_floor, is_panel, wall, Actor, Duel, Edges, Flash, Stage, Tick,
     Who, ANGLE, DEADLY, TILE_W,
 };
+use crate::music::Song;
 use crate::sound::Sound;
 
 /// How each kind of opponent fights, by [`Duel::prog`]. Chances are out of 256.
@@ -699,6 +700,11 @@ impl Actor {
         if self.alive && self.strength == 0 {
             self.alive = false;
             t.duel.beaten = true;
+            t.duel.cue = match (t.st.number, self.who) {
+                (0, _) | (_, Who::Shadow) => t.duel.cue,
+                (13, _) => Some((Song::UPSTAIRS, 25)),
+                _ => Some((Song::VICTORY, 25)),
+            };
         }
         if !self.alive && self.who == Who::Shadow {
             self.gone = true;
@@ -882,7 +888,7 @@ impl Actor {
             }
         }
         // The vizier waits for his music to finish.
-        if t.duel.alert > 0 && !t.duel.hushed {
+        if t.duel.alert > 0 && (t.st.number != 13 || t.duel.cue.is_none()) {
             self.press_down();
             self.press_forward();
         }

@@ -12,6 +12,9 @@ pub mod sound;
 mod story;
 pub mod world;
 
+/// How long one tick of [`World::tick`] lasts. About as fast as the original.
+pub const TICK: std::time::Duration = std::time::Duration::from_millis(55);
+
 pub use game::Game;
 pub use sound::Sound;
 pub use story::StoryArt;

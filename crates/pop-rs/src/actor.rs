@@ -28,6 +28,7 @@ use pop_assets::level::{Level, RoomNeighbours, TileKind, ROOM_HEIGHT, ROOM_WIDTH
 use pop_assets::sprite::Cel;
 
 use crate::backend::InputState;
+use crate::music::Song;
 use crate::sound::Sound;
 
 /// Width of a room in x units.
@@ -327,8 +328,9 @@ pub(crate) struct Duel {
     pub heroic: bool,
     /// The shadow on level 12 has jumped down (`shadowaction`).
     pub dropped_in: bool,
-    /// Music plays that the vizier waits for (`SongCue`).
-    pub hushed: bool,
+    /// The song to play as soon as everybody stands still, and how many ticks
+    /// that may take (`SongCue`, `SongCount`).
+    pub cue: Option<(Song, u8)>,
     /// The random number (`RNDseed`).
     pub seed: u8,
 }
@@ -357,6 +359,15 @@ pub(crate) struct Tick<'a> {
 }
 
 impl Tick<'_> {
+    /// What is played for the dead kid (`TOPCTRL.S DEATHSONG`).
+    fn death_song(&self) -> Song {
+        match self.op {
+            Some(op) if op.who == Who::Shadow => Song::SHADOW,
+            _ if self.duel.heroic => Song::HEROIC,
+            _ => Song::ACCIDENT,
+        }
+    }
+
     /// Slicers wake when someone enters their row (`SUBS.S ADDSLICERS`).
     fn wake_slicers(&mut self, room: u8, row: i32) {
         if (0..ROOM_HEIGHT as i32).contains(&row) {
@@ -568,6 +579,9 @@ impl Actor {
             self.upside_down = false;
             // Dead on the ground, impaled or cut in half.
             if matches!(self.frame, 185 | 177 | 178) {
+                if self.dead_ticks == 0 {
+                    t.duel.cue = Some((t.death_song(), 255));
+                }
                 self.dead_ticks = (self.dead_ticks + 1).min(DEAD_TICKS);
             }
         }
@@ -942,17 +956,23 @@ impl Actor {
         match self.potion {
             SWORD => {
                 duel.has_sword = true;
+                duel.cue = Some((Song::SWORD, 25));
                 self.flash = (Flash::White, 3);
             }
             1 if self.strength < self.max_strength => {
                 self.change = 1;
                 self.flash = (Flash::Orange, 2);
+                duel.cue = Some((Song::SHORT_POTION, 25));
             }
             2 => {
                 self.boost();
                 self.flash = (Flash::Orange, 5);
+                duel.cue = Some((Song::POTION, 25));
             }
-            3 => self.weightless = WEIGHTLESS_TICKS,
+            3 => {
+                self.weightless = WEIGHTLESS_TICKS;
+                duel.cue = Some((Song::SHORT_POTION, 25));
+            }
             4 => self.upside_down = !self.upside_down,
             5 => {
                 self.change = -1;
