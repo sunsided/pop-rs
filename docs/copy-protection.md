@@ -60,69 +60,42 @@ Lift strategy:
 - Add a difftest guard asserting no `redherring`, `yellowcheck`,
   `purpleflag`, `timebomb`, or the `#120` crash store survive into IR1.
 
-## Data-completeness caveat
+## Is anything missing from the sources?
 
-Peter Ferrie also notes that "rebuilt from source" images shipped with
-**truncated graphics data and a missing track `$11` on side B**. The
-vendored tree is exactly such a rebuild, and the truncation is real and
-visible in the renderer.
+Peter Ferrie notes that "rebuilt from source" disk images shipped with
+truncated graphics data and a missing track `$11` on side B. That is about
+those disk images. What the vendored tree has and lacks:
 
-### Renderer-side fingerprint (PR [#109](https://github.com/sunsided/pop-rs/pull/109))
+| What | State |
+|------|-------|
+| Levels 0-14 | Complete; both copies in the tree are identical. |
+| Characters (`IMG.CHTAB1-7`) | Complete; no picture is cut off. |
+| Dungeon and palace backgrounds | Complete: `01 POP Source/Images/IMG.BGTAB{1,2}.{DUN,PAL}`, with identical copies in `04 Support/DRAZ/I`. |
+| Third background set (levels 7-9, 12, 13) | No final file. Most likely the dungeon again, see below. |
+| Songs, title / prologue / epilogue pictures | Missing; only on the disk (`pop play --disk`). |
 
-Interactive testing of the egui level browser surfaced diagonal black
-gaps next to `LooseFloor` tiles in **red-biome** rooms (LV12 R12 / R19 /
-R20, LV13 R17), and a generally sparser palette than the palace / dungeon
-equivalents. The cause was not in the renderer — it reproduces
-`FRAMEADV.S:SURE` / `RedBlockSure` against whatever bytes the loaded
-`IMG.BGTAB.*` provides. The cause is the asset content:
+### Drafts are not truncated files
 
-| File | What's wrong | Evidence |
-|------|--------------|----------|
-| `04 Support/DRAZ/IP/IMG.BGTAB.RED1` | Sprite ID `0x1b` (= `looseb`, the `drawlooseb` spillover) is a 1×1 placeholder, single byte `0x80`. In `IMG.BGTAB.{DUN,PAL}1` the same sprite is 28×13 with the diagonal floor-edge pattern. | Raw directory walk: pointer `0x684f → 0x6852`, 3 bytes total (width=1, height=1, byte `0x80`). |
-| `04 Support/DRAZ/IP/IMG.BGTAB.RED2` | Ships **50 sprites** where `IMG.BGTAB.{DUN,PAL}2` ship **126**. | `ImageTable::images.len()` at load time. |
+Until December 2026 the port loaded `04 Support/DRAZ/IP/IMG.BGTAB.*`. Those are
+older drafts, with 1x1 stand-ins for pictures not drawn yet: `0x1b` (`looseb`)
+and `0x6f` in `TWR1` and `RED1`. We took that for truncation and patched around
+it (#109, #112, #113). The final tables have those pictures, along with the
+sword on the floor and seamless palace floors.
 
-Because `FRAMEADV.S:1388 drawlooseb` doesn't biome-check — it always
-draws `looseb = $1b` from whichever `IMG.BGTAB.*1` is currently loaded —
-the truncated `0x1b` produces a visible 7-pixel gap between every red-biome
-`LooseFloor` cell. Faithful renderer, faithfully stripped asset.
+### The third background set
 
-### Workaround until the vendored tree is replaced
+`MISC.S:772 bgset1` gives levels 7-9, 12 and 13 a set of their own, on disk
+tracks 7-9. We draw them with the dungeon set, because:
 
-The renderer is correct against the data it's given. The clean fix is
-**asset-side**: extract `IMG.BGTAB.*`, `IMG.CHTAB*`, and any other
-truncated binaries from a known-good retail disk image (canonical
-1989 Broderbund 5.25" `.woz`) and point `pop-cli editor` at a data root
-containing those. Two avenues:
+- The code only asks "is it the palace?" (`FRAMEADV.S`, `MOVER.S`,
+  `GRAFIX.S`); set 2 is handled like the dungeon.
+- The dungeon set (tracks 5, 6, 18) cannot be on side B, as `ch4trk` puts a
+  character set on track 5 there. Side B needs its own copy. Level 3 is on
+  side B too, but still has the dungeon in memory from level 2.
+- The draft `TWR1` differs from the draft `DUN1` in four of 126 pictures, two
+  of them stand-ins.
 
-1. Once [#84](https://github.com/sunsided/pop-rs/issues/84) (disk-image
-   reader for `.dsk` / `.nib` / `.woz`) lands, run `pop draz extract`
-   against the retail `.woz` and write the result alongside the vendored
-   tree.
-2. Until then, manually extract from a retail disk via an existing
-   utility (e.g. AppleSauce, CiderPress) and drop the resulting
-   `IMG.BGTAB.{DUN,PAL,RED}{1,2}` into the data-root `DRAZ/IP/`
-   directory.
-
-Both follow the data-root discovery path from
-[#105](https://github.com/sunsided/pop-rs/pull/105) and are transparent
-to the editor.
-
-### Detection at load time
-
-`pop-assets` surfaces a heuristic diagnostic when loading a BGTAB
-that fingerprints as the truncated 3.5" rebuild — see
-[`crate::scene::BiomeTables::load_diagnostics`]. The check is
-non-fatal (the editor continues to render with the truncated assets),
-but it gives a clear signal to anyone wondering why their LV13 floors
-have visible gaps.
-
-### Tracking
-
-* [#110](https://github.com/sunsided/pop-rs/issues/110) — closed as a
-  duplicate of [#112](https://github.com/sunsided/pop-rs/issues/112);
-  the symptom that surfaced this caveat.
-* [#84](https://github.com/sunsided/pop-rs/issues/84) — disk-image
-  reader needed for the long-term workaround.
+Only a disk image could prove it.
 
 Ref: <https://pferrie.epizy.com/misc/lowlevel14.htm> (Peter Ferrie,
 "Old School Hacks of the New School Hacks #14" — POP protection

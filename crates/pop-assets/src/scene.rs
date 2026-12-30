@@ -1,5 +1,5 @@
 //! Per-room scene compositor — turns one [`crate::level::Room`] into
-//! a 280×192 RGBA frame using the biome's `IMG.BGTAB.*` sprites.
+//! a 280×192 RGBA frame using the biome's `IMG.BGTAB*` sprites.
 //!
 //! Mirrors the Apple II background renderer in
 //! `vendor/pop-apple2/01 POP Source/Source/FRAMEADV.S` (around the
@@ -68,11 +68,11 @@ use crate::hires::{self, Frame, RenderMode};
 use crate::level::{Level, Room, Tile, TileKind, ROOM_HEIGHT, ROOM_WIDTH};
 use crate::sprite::{draw_character, Cel};
 
-/// The two `IMG.BGTAB.*` image tables for one biome.
+/// The two `IMG.BGTAB*` image tables for one biome.
 ///
 /// Both are needed because piece-ID bit 7 selects between them
 /// (`PieceRef::resolve`). For a given level: `table1` ↔
-/// `IMG.BGTAB.{biome}1`, `table2` ↔ `IMG.BGTAB.{biome}2`.
+/// `IMG.BGTAB1.{biome}`, `table2` ↔ `IMG.BGTAB2.{biome}`.
 #[derive(Clone, Debug)]
 pub struct BiomeTables {
     /// The biome these tables belong to.
@@ -81,17 +81,10 @@ pub struct BiomeTables {
     pub table1: ImageTable,
     /// Second image table (sprite IDs `0x81..=0xFE`).
     pub table2: ImageTable,
-    /// Optional fallback biome. When a sprite in this biome resolves to
-    /// a truncated 3.5"-rebuild placeholder (see [`is_placeholder`]),
-    /// [`Self::resolve`] substitutes the same sprite from this fallback
-    /// — the editor attaches a complete dungeon set so tower-biome rooms
-    /// render correctly despite the #112 truncation. `None` keeps the
-    /// faithful (truncated) behaviour. See `docs/copy-protection.md`.
-    fallback: Option<Box<BiomeTables>>,
 }
 
 impl BiomeTables {
-    /// Load both tables from `DRAZ/IP/IMG.BGTAB.{biome}{1,2}` under
+    /// Load both tables from `DRAZ/I/IMG.BGTAB{1,2}.{biome}` under
     /// `data_root`. Errors bubble up unchanged from the
     /// [`crate::draz::image_table`] parser.
     ///
@@ -104,306 +97,20 @@ impl BiomeTables {
         biome: Biome,
     ) -> Result<Self, image_table::ParseError> {
         let (n1, n2) = biome.bgtab_filenames();
-        let dir = data_root.join("DRAZ").join("IP");
+        let dir = data_root.join("DRAZ").join("I");
         let table1 = ImageTable::from_file(dir.join(n1))?;
         let table2 = ImageTable::from_file(dir.join(n2))?;
         Ok(Self {
             biome,
             table1,
             table2,
-            fallback: None,
         })
     }
 
-    /// Attach a `fallback` biome whose sprites are substituted for any
-    /// truncated placeholder in this biome (see the `fallback` field).
-    /// Chainable; replaces any existing fallback.
-    #[must_use]
-    pub fn with_fallback(mut self, fallback: BiomeTables) -> Self {
-        self.fallback = Some(Box::new(fallback));
-        self
-    }
-
-    /// Raw table lookup for `piece_id`, no truncation handling.
-    fn raw_lookup(&self, piece_id: u8) -> Option<&Image> {
+    fn resolve(&self, piece_id: u8) -> Option<&Image> {
         match PieceRef::resolve(piece_id)? {
             PieceRef::Table1(i) => self.table1.images.get(usize::from(i)),
             PieceRef::Table2(i) => self.table2.images.get(usize::from(i)),
-        }
-    }
-
-    fn resolve(&self, piece_id: u8) -> Option<&Image> {
-        let img = self.raw_lookup(piece_id);
-        match img {
-            Some(im) if is_truncated(im) => {
-                // 1. Prefer a near-identical sprite *in this biome* so the
-                //    substitute keeps the biome's colour (e.g. block-wall
-                //    variant 1 `0x6f` -> variant 0 `0x84`, which differ
-                //    only in a trivial brick offset). The dungeon fallback
-                //    would render this wall in the wrong (dungeon) colour.
-                if let Some(alias) = same_biome_alias(piece_id) {
-                    if let Some(a) = self.raw_lookup(alias) {
-                        if !is_truncated(a) {
-                            return Some(a);
-                        }
-                    }
-                }
-                // 2. Otherwise substitute from the fallback biome.
-                self.fallback
-                    .as_deref()
-                    .and_then(|fb| fb.resolve(piece_id))
-                    .or(Some(im))
-            }
-            other => other,
-        }
-    }
-
-    /// `true` if `piece_id` resolves to a truncated sprite in *this*
-    /// biome's own tables — i.e. a loading conflict that [`Self::resolve`]
-    /// works around via an alias or the fallback biome. The editor uses
-    /// this to flag affected cells even though they render fine.
-    #[must_use]
-    pub fn is_conflicted(&self, piece_id: u8) -> bool {
-        self.raw_lookup(piece_id).is_some_and(is_truncated)
-    }
-
-    /// Heuristic diagnostics for the loaded BGTAB pair.
-    ///
-    /// The vendored `vendor/pop-apple2/` tree is the 3.5"-only recovered
-    /// source (`widemeadows/Prince-of-Persia-Apple-II`), and per Peter
-    /// Ferrie's [POP protection writeup][ferrie] the rebuilt-from-source
-    /// asset binaries shipped with truncated graphics. The truncation
-    /// is visible in tower-biome rooms — sprite ID `0x1b` (`looseb` from
-    /// `BGDATA.S:143`, drawn by `FRAMEADV.S:1388 drawlooseb` into every
-    /// cell right of a `LooseFloor`) collapses to a 1×1 placeholder in
-    /// `IMG.BGTAB.RED1` where the palace / dungeon equivalents carry a
-    /// 28×13 floor-edge sprite. The renderer faithfully reproduces the
-    /// engine's algorithm against whatever bytes the table holds, so
-    /// the visible gap is a real-asset issue, not a renderer bug.
-    ///
-    /// This method walks the loaded tables and returns one
-    /// [`BiomeTablesIssue`] per pattern it recognises. Non-fatal —
-    /// callers (the editor especially) can surface them as a banner so
-    /// users wondering "why does my LV13 floor have gaps" find an
-    /// answer.
-    ///
-    /// See `docs/copy-protection.md` for the full story and the
-    /// retail-image extraction workaround.
-    ///
-    /// [ferrie]: https://pferrie.epizy.com/misc/lowlevel14.htm
-    #[must_use]
-    pub fn load_diagnostics(&self) -> Vec<BiomeTablesIssue> {
-        // The truncated assets in the vendored 3.5" rebuild are
-        // distinguishable by a very specific fingerprint — sprites
-        // that became `1×1 = 0x80` (the canonical CLS-fill byte)
-        // **placeholders**. Real BGTAB sprites are never that small
-        // in the 1989 build, even when narrower than a cell: DUN1's
-        // `looseb` is 21×12 (3 hires bytes wide, a deliberate
-        // sub-cell width) but very much a real sprite.
-        //
-        // We therefore probe known-used sprite ids and flag only
-        // genuine 1×1 placeholders whose single byte is `0x80`. The
-        // byte check matters: a custom or hand-repaired BGTAB might
-        // legitimately have a 1×1 non-`0x80` sprite somewhere, and
-        // we shouldn't false-positive against that.
-        //
-        // The set is intentionally narrow — if more cases surface,
-        // add them here with a citation to the engine reference.
-        let mut issues = Vec::new();
-        for (sprite_id, role) in PROBED_SPRITES {
-            // Use `PieceRef::resolve` so the probe list can carry
-            // raw BGDATA sprite ids — bit 7 selects table 2 per
-            // `GRAFIX.S:828`. Today's only entry (`looseb = 0x1b`)
-            // resolves to table 1, but `front` / `archtop` etc.
-            // pieces with high IDs (`0xa7..=0xad`) live in table 2;
-            // resolve-via-ref keeps the door open without a future
-            // off-by-one rewrite.
-            let Some(piece_ref) = PieceRef::resolve(*sprite_id) else {
-                continue;
-            };
-            let (table, img) = match piece_ref {
-                PieceRef::Table1(i) => (BgTable::One, self.table1.images.get(usize::from(i))),
-                PieceRef::Table2(i) => (BgTable::Two, self.table2.images.get(usize::from(i))),
-            };
-            let Some(img) = img else { continue };
-            if is_placeholder(img) {
-                issues.push(BiomeTablesIssue::TruncatedSprite {
-                    biome: self.biome,
-                    table,
-                    sprite_id: *sprite_id,
-                    width_bytes: img.width_bytes,
-                    height: img.height,
-                    role,
-                });
-            }
-        }
-        issues
-    }
-}
-
-/// Sprite IDs whose absence has visible renderer consequences and
-/// which the truncated 3.5" rebuild is known to have stripped. Each
-/// row is `(sprite_id, short role description with engine ref)`.
-///
-/// Keep the list small — false positives on legitimate sub-cell-width
-/// sprites (DUN1's 21×12 `looseb`, palace decorative pieces, etc.)
-/// would just train users to ignore the diagnostic.
-const PROBED_SPRITES: &[(u8, &str)] = &[(
-    LOOSE_B,
-    "`looseb` — `drawlooseb` spillover (FRAMEADV.S:1388)",
-)];
-
-/// A BGTAB sprite is a "placeholder" iff it's a single byte AND that
-/// byte is `0x80` — the canonical `CLS` fill byte
-/// (`HIRES.S:213 lda #$80 ;black2`) that the truncated 3.5" rebuild
-/// stamped into stripped-sprite slots. Real game sprites have
-/// meaningful width × height even when narrower than a cell, and a
-/// hand-repaired BGTAB might legitimately carry a 1×1 non-`0x80`
-/// sprite — both stay clear of this predicate.
-fn is_placeholder(img: &Image) -> bool {
-    img.width_bytes == 1 && img.height == 1 && img.bitmap.first() == Some(&0x80)
-}
-
-/// Broader truncation test used to trigger the [`BiomeTables`] fallback.
-///
-/// The 3.5" rebuild collapsed stripped sprites to degenerate sizes —
-/// `looseb` (`0x1b`) and the variant-1 block wall (`0x6f`) are both
-/// `1 byte × 1 px` in `IMG.BGTAB.TWR1`, but they don't all share the
-/// `0x80` fill byte that [`is_placeholder`] keys on. Any real BGTAB
-/// sprite is at least a few pixels tall (the shortest, the floor
-/// D-strip, is 3 px), so a height of `<= 1` (or zero width) is a
-/// reliable "this slot was stripped" signal for substitution.
-fn is_truncated(img: &Image) -> bool {
-    img.width_bytes == 0 || img.height <= 1
-}
-
-/// A near-identical sprite *within the same biome* to use when
-/// `piece_id` is truncated, preferred over the cross-biome fallback so
-/// the substitute keeps the biome's colour.
-///
-/// The only case today: the two solid-block wall variants. A block's
-/// state byte selects `BLOCK_B` between `0x84` (variant 0) and `0x6f`
-/// (variant 1); the C/D/front pieces are identical for both, and the
-/// two wall sprites differ only by a one-pixel brick offset. The 3.5"
-/// rebuild stripped `0x6f` in tower biome but kept `0x84`, so a tower
-/// variant-1 wall reads correctly (in its own colour) from `0x84`.
-fn same_biome_alias(piece_id: u8) -> Option<u8> {
-    match piece_id {
-        x if x == BLOCK_B[1] => Some(BLOCK_B[0]),
-        _ => None,
-    }
-}
-
-/// Sprite IDs a tile contributes when drawn — its generic pieces plus
-/// any variant / special sprites. Used to flag cells whose render hit a
-/// truncated (substituted) sprite. Not exhaustive of every spilled
-/// piece, but covers each kind's signature sprites.
-fn tile_sprite_ids(tile: Tile) -> Vec<u8> {
-    let k = tile.kind as usize;
-    let mut ids = vec![PIECE_A[k], PIECE_B[k], PIECE_C[k], PIECE_D[k], FRONT_I[k]];
-    match tile.kind {
-        TileKind::Block => {
-            let v = block_variant(tile.modifier);
-            ids.extend([BLOCK_B[v], BLOCK_C[v], BLOCK_D[v], BLOCK_FR[v]]);
-        }
-        TileKind::LooseFloor => ids.extend([LOOSE_B, LOOSE_A[0], LOOSE_D[0]]),
-        TileKind::Sword => ids.extend([SWORDGLEAM0, SWORDGLEAM1]),
-        TileKind::Slicer => {
-            ids.extend(SLICER_BOT);
-            ids.extend(SLICER_TOP);
-            ids.extend(SLICER_FRNT);
-        }
-        _ => {}
-    }
-    ids
-}
-
-/// `(col, row)` of cells in `room_id` whose tile draws a sprite that is
-/// truncated in `bg`'s own tables — a loading conflict the renderer
-/// worked around (alias / fallback) but the editor should still flag.
-/// Empty when nothing is conflicted (e.g. a complete biome).
-#[must_use]
-pub fn conflicted_cells(level: &Level, room_id: u8, bg: &BiomeTables) -> Vec<(usize, usize)> {
-    let Some(room_idx) = usize::from(room_id).checked_sub(1) else {
-        return Vec::new();
-    };
-    let Some(room) = level.rooms.get(room_idx) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    for row in 0..ROOM_HEIGHT {
-        for col in 0..ROOM_WIDTH {
-            let tile = room.tiles[row * ROOM_WIDTH + col];
-            if tile_sprite_ids(tile)
-                .into_iter()
-                .any(|id| id != 0 && bg.is_conflicted(id))
-            {
-                out.push((col, row));
-            }
-        }
-    }
-    out
-}
-
-/// Which of a biome's two BGTAB image tables a diagnostic refers to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BgTable {
-    /// `IMG.BGTAB.{biome}1`.
-    One,
-    /// `IMG.BGTAB.{biome}2`.
-    Two,
-}
-
-/// A non-fatal data-completeness finding from
-/// [`BiomeTables::load_diagnostics`].
-///
-/// See `docs/copy-protection.md` (the "Data-completeness caveat"
-/// section) for context: the vendored upstream is the 3.5" rebuild
-/// Peter Ferrie flagged as carrying truncated graphics data.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum BiomeTablesIssue {
-    /// A specific sprite resolves to a 1×1 placeholder — the
-    /// fingerprint of the 3.5"-rebuild truncation.
-    TruncatedSprite {
-        /// Biome whose tables were loaded.
-        biome: Biome,
-        /// Which of the two BGTAB tables (1 or 2) the sprite came from.
-        table: BgTable,
-        /// Sprite id (raw byte, bit 7 = table-2 select).
-        sprite_id: u8,
-        /// Sprite width as recorded in the file header.
-        width_bytes: u8,
-        /// Sprite height as recorded in the file header.
-        height: u8,
-        /// Short human-readable description of what this sprite is
-        /// used for in the engine.
-        role: &'static str,
-    },
-}
-
-impl std::fmt::Display for BiomeTablesIssue {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::TruncatedSprite {
-                biome,
-                table,
-                sprite_id,
-                width_bytes,
-                height,
-                role,
-            } => {
-                let table_n = match table {
-                    BgTable::One => 1,
-                    BgTable::Two => 2,
-                };
-                write!(
-                    f,
-                    "IMG.BGTAB.{biome}{table_n} sprite 0x{sprite_id:02x} ({role}) \
-                     is a {width_bytes}×{height} placeholder — likely the truncated 3.5\" \
-                     rebuild; see docs/copy-protection.md",
-                    biome = biome.short_name(),
-                )
-            }
         }
     }
 }
@@ -1949,84 +1656,47 @@ mod tests {
         assert!(tables.table2.images.len() >= 10);
     }
 
-    #[test]
-    fn dungeon_and_palace_load_diagnostics_are_clean() {
-        // The vendored DUN / PAL tables match the canonical 1989 build
-        // (per Peter Ferrie's writeup, only the tower biome shipped
-        // truncated in the 3.5" rebuild). Diagnostics should be empty.
-        for biome in [Biome::Dungeon, Biome::Palace] {
-            let tables = BiomeTables::load(&vendor_root(), biome).expect("biome tables load");
-            let issues = tables.load_diagnostics();
-            assert!(
-                issues.is_empty(),
-                "{biome:?} should load without diagnostics; got: {issues:?}",
-            );
+    /// Sprite IDs a tile contributes when drawn. Not every spilled piece, but
+    /// each kind's signature sprites.
+    fn tile_sprite_ids(tile: Tile) -> Vec<u8> {
+        let k = tile.kind as usize;
+        let mut ids = vec![PIECE_A[k], PIECE_B[k], PIECE_C[k], PIECE_D[k], FRONT_I[k]];
+        match tile.kind {
+            TileKind::Block => {
+                let v = block_variant(tile.modifier);
+                ids.extend([BLOCK_B[v], BLOCK_C[v], BLOCK_D[v], BLOCK_FR[v]]);
+            }
+            TileKind::LooseFloor => ids.extend([LOOSE_B, LOOSE_A[0], LOOSE_D[0]]),
+            TileKind::Sword => ids.extend([SWORDGLEAM0, SWORDGLEAM1]),
+            TileKind::Slicer => {
+                ids.extend(SLICER_BOT);
+                ids.extend(SLICER_TOP);
+                ids.extend(SLICER_FRNT);
+            }
+            _ => {}
         }
+        ids
     }
 
     #[test]
-    fn tower_biome_surfaces_known_truncation() {
-        // Pin the fingerprint flagged in #109 / #110 / #112: in
-        // `IMG.BGTAB.TWR1` sprite 0x1b (`looseb`) collapses to a 1×1
-        // placeholder where DUN1 carries 21×12 and PAL1 carries
-        // 28×13. The diagnostic exists so the editor can surface a
-        // clear explanation instead of silently rendering with the
-        // visible floor gaps.
-        let tables = BiomeTables::load(&vendor_root(), Biome::Tower).expect("TWR tables load");
-        let issues = tables.load_diagnostics();
-        assert_eq!(
-            issues,
-            vec![BiomeTablesIssue::TruncatedSprite {
-                biome: Biome::Tower,
-                table: BgTable::One,
-                sprite_id: 0x1b,
-                width_bytes: 1,
-                height: 1,
-                role: "`looseb` — `drawlooseb` spillover (FRAMEADV.S:1388)",
-            }],
-        );
-    }
-
-    #[test]
-    fn is_placeholder_requires_dimensions_and_byte() {
-        // The fingerprint is 1×1 AND byte=0x80. A 1×1 sprite with a
-        // different byte is presumed legitimate (e.g. a custom or
-        // repaired table) and should NOT trip the diagnostic.
-        use crate::draz::image_table::Image;
-        let placeholder = Image {
-            width_bytes: 1,
-            height: 1,
-            bitmap: vec![0x80],
-        };
-        assert!(is_placeholder(&placeholder));
-        let non_placeholder = Image {
-            width_bytes: 1,
-            height: 1,
-            bitmap: vec![0x7f],
-        };
-        assert!(!is_placeholder(&non_placeholder));
-        let bigger = Image {
-            width_bytes: 3,
-            height: 12,
-            bitmap: vec![0; 36],
-        };
-        assert!(!is_placeholder(&bigger));
-    }
-
-    #[test]
-    fn truncated_sprite_diagnostic_message_mentions_workaround() {
-        // The Display impl must point at `docs/copy-protection.md` so
-        // the editor banner (and any future stderr-warning surface)
-        // gets users to the workaround in one hop.
-        let tables = BiomeTables::load(&vendor_root(), Biome::Tower).unwrap();
-        let msg = tables
-            .load_diagnostics()
-            .iter()
-            .map(|i| format!("{i}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-        assert!(msg.contains("docs/copy-protection.md"), "got:\n{msg}");
-        assert!(msg.contains("IMG.BGTAB.TWR1"), "got:\n{msg}");
+    fn no_level_draws_a_placeholder() {
+        // The drafts in `DRAZ/IP` have 1×1 stand-ins for some of these.
+        for n in 0..15 {
+            let biome = Biome::for_level(n).unwrap();
+            let bg = BiomeTables::load(&vendor_root(), biome).unwrap();
+            let level = load_level(u8::try_from(n).unwrap());
+            for tile in level.rooms.iter().flat_map(|room| room.tiles) {
+                let drawn = |&id: &u8| ![0, PANEL_B0_SENTINEL, PANEL_C0_SENTINEL].contains(&id);
+                for id in tile_sprite_ids(tile).into_iter().filter(drawn) {
+                    let image = bg.resolve(id);
+                    assert!(
+                        image.is_some_and(|image| image.height > 1),
+                        "level {n}, {:?}: sprite {id:#04x}",
+                        tile.kind
+                    );
+                }
+            }
+        }
     }
 
     #[test]
@@ -2246,81 +1916,6 @@ mod tests {
                 .count();
             assert!(own > 0, "slicer drew nothing in its own cell (state {st})");
         }
-    }
-
-    #[test]
-    fn tower_biome_fallback_fills_truncated_sprites() {
-        // The tower biome's looseb (0x1b) etc. are truncated 1x1 placeholders
-        // (#112). Attaching a dungeon fallback should substitute the
-        // complete sprite, filling the floor edges that were gaps.
-        // LV9 R5 has loose + up-pressplate tiles that spill 0x1b.
-        let level = load_level(9);
-        let plain = BiomeTables::load(&vendor_root(), Biome::Tower).unwrap();
-        let with_fb = BiomeTables::load(&vendor_root(), Biome::Tower)
-            .unwrap()
-            .with_fallback(BiomeTables::load(&vendor_root(), Biome::Dungeon).unwrap());
-        let a = render_room(&level, 5, &plain, RenderMode::Monochrome).unwrap();
-        let b = render_room(&level, 5, &with_fb, RenderMode::Monochrome).unwrap();
-        assert_ne!(
-            a.pixels, b.pixels,
-            "fallback should change the truncated-sprite render"
-        );
-        let lit = |f: &Frame| {
-            f.pixels
-                .chunks_exact(4)
-                .filter(|p| p[0..3] != [0, 0, 0])
-                .count()
-        };
-        assert!(
-            lit(&b) > lit(&a),
-            "fallback should fill truncated floor edges with more lit pixels"
-        );
-    }
-
-    #[test]
-    fn block_variant1_wall_uses_same_biome_variant0_in_tower() {
-        // The tower biome's BLOCK_B[1] (0x6f) is truncated; the same-biome
-        // alias makes a variant-1 block render its wall from the intact
-        // variant-0 sprite (0x84) — so a variant-1 block's right-face
-        // cell renders identically to a variant-0 block's, in the tower's
-        // own colour (not the dungeon-fallback colour).
-        let cell = ROOM_WIDTH + 4; // middle row, col 4; col 5 gets the wall
-        let mk = |modifier: u8| {
-            let mut tiles = [Tile::default(); ROOM_WIDTH * ROOM_HEIGHT];
-            tiles[cell] = Tile {
-                kind: TileKind::Block,
-                variant: 0,
-                modifier,
-            };
-            synth_level_with(tiles)
-        };
-        let tower = BiomeTables::load(&vendor_root(), Biome::Tower)
-            .unwrap()
-            .with_fallback(BiomeTables::load(&vendor_root(), Biome::Dungeon).unwrap());
-        let v0 = render_room(&mk(0), 1, &tower, RenderMode::NtscColor).unwrap();
-        let v1 = render_room(&mk(1), 1, &tower, RenderMode::NtscColor).unwrap();
-        assert_eq!(
-            v0.pixels, v1.pixels,
-            "variant-1 block wall should alias to the variant-0 sprite in tower"
-        );
-    }
-
-    #[test]
-    fn conflicted_cells_flags_tower_truncations_not_dungeon() {
-        // A tower room with loose / pressplate / block:01 tiles draws
-        // truncated sprites (#112) and should be flagged; the same tiles
-        // under the complete dungeon tables are not conflicted.
-        let level = load_level(9);
-        let tower = BiomeTables::load(&vendor_root(), Biome::Tower).unwrap();
-        let dungeon = BiomeTables::load(&vendor_root(), Biome::Dungeon).unwrap();
-        assert!(
-            !conflicted_cells(&level, 5, &tower).is_empty(),
-            "tower room 5 should flag truncated-sprite cells"
-        );
-        assert!(
-            conflicted_cells(&level, 5, &dungeon).is_empty(),
-            "dungeon tables are complete for these tiles — no conflicts"
-        );
     }
 
     #[test]

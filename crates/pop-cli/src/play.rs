@@ -134,21 +134,9 @@ fn load_level(
     let guards = discovery::draz_dir_in(root)
         .map(|d| d.join("I").join(format!("IMG.CHTAB4.{guards}")))
         .and_then(|path| ImageTable::from_file(path).ok());
-    Ok((level, load_tables(root, biome)?, guards))
-}
-
-/// Load a biome's sprite tables, attaching a dungeon fallback for the
-/// tower biome whose 3.5"-rebuild tables are partly truncated (#112) —
-/// same workaround the editor applies.
-fn load_tables(root: &std::path::Path, biome: Biome) -> anyhow::Result<BiomeTables> {
     let tables = BiomeTables::load(root, biome)
         .map_err(|e| anyhow!("failed to load {} sprites: {e}", biome.name()))?;
-    if biome == Biome::Tower {
-        if let Ok(fallback) = BiomeTables::load(root, Biome::Dungeon) {
-            return Ok(tables.with_fallback(fallback));
-        }
-    }
-    Ok(tables)
+    Ok((level, tables, guards))
 }
 
 /// Load the character sprite tables (`IMG.CHTAB1..8`) from `DRAZ/I` for the
