@@ -1791,12 +1791,19 @@ mod tests {
         use pop_assets::bgdata::Biome;
         let path = vendor().join("Levels").join(format!("LEVEL{level}"));
         let tables = BiomeTables::load(&vendor(), Biome::Dungeon).expect("tables load");
-        let chtabs = (1..=7)
+        let guards = match level {
+            3 => "4.SKEL",
+            6 => "4.FAT",
+            12 => "4.SHAD",
+            13 | 14 => "4.VIZ",
+            _ => "4.GD",
+        };
+        let chtabs = ["1", "2", "3", guards, "5", "6.A", "7"]
             .map(|n| {
                 let dir = vendor().join("DRAZ").join("I");
                 ImageTable::from_file(dir.join(format!("IMG.CHTAB{n}"))).ok()
             })
-            .collect();
+            .into();
         World::new(level, Level::from_file(path).expect("level loads"), tables).with_chtabs(chtabs)
     }
 
@@ -2439,6 +2446,84 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Keys as written in `playthroughs.txt`, like `RS12`, and their ticks.
+    fn keys(step: &str) -> (InputState, usize) {
+        let digits = step.trim_start_matches(|c: char| c.is_ascii_uppercase());
+        let held = |key| step.contains(key);
+        let input = InputState {
+            left: held('L'),
+            right: held('R'),
+            up: held('U'),
+            down: held('D'),
+            shift: held('S'),
+        };
+        (input, digits.parse().expect("ticks"))
+    }
+
+    #[test]
+    fn every_level_can_be_won() {
+        let runs = include_str!("world/playthroughs.txt");
+        let mut won = 0;
+        for line in runs.lines().filter(|line| !line.starts_with('#')) {
+            let (level, steps) = line.split_once(": ").expect("level: keys");
+            let level = level.parse().expect("level number");
+            let mut w = load(level);
+            for (input, ticks) in steps.split(' ').map(keys) {
+                run(&mut w, input, ticks);
+            }
+            if level == 14 {
+                assert_eq!(w.mode, Mode::Won);
+            } else {
+                assert_eq!(w.wanted, Some(level + 1), "level {level}: {:?}", w.kid);
+            }
+            won += 1;
+        }
+        assert_eq!(won, 14);
+    }
+
+    /// Put him onto each trap of the game, also those in rooms no way leads to.
+    #[test]
+    fn every_trap_can_kill() {
+        let mut traps = 0;
+        for level in 1..=14 {
+            let start = load(level);
+            for (r, room) in start.level.rooms.iter().enumerate().take(24) {
+                for (i, tile) in room.tiles.iter().enumerate() {
+                    let fatal_frame = match tile.kind {
+                        TileKind::Spikes => 177,
+                        TileKind::Slicer => 178,
+                        _ => continue,
+                    };
+                    let (col, row) = ((i % ROOM_WIDTH) as i32, (i / ROOM_WIDTH) as i32);
+                    let mut w = load(level);
+                    w.foe = None;
+                    w.posts.fill(None);
+                    w.kid.room = r as u8 + 1;
+                    w.kid.x = 58 + 14 * col + 15;
+                    (w.kid.row, w.kid.y) = (row, floor_y(row));
+                    w.kid.facing_left = false;
+                    w.kid.stand_for_test();
+                    w.enter_room();
+                    if tile.kind == TileKind::Spikes {
+                        // Onto them from a little above.
+                        w.kid.y -= 30;
+                        w.kid.play("freefall");
+                    }
+                    run(&mut w, NONE, 40);
+                    assert_eq!(
+                        (w.kid.alive, w.kid.frame),
+                        (false, fatal_frame),
+                        "level {level} room {} tile {i}: {:?}",
+                        r + 1,
+                        w.kid
+                    );
+                    traps += 1;
+                }
+            }
+        }
+        assert_eq!(traps, 159);
     }
 
     #[test]
