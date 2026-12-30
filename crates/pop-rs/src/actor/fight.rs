@@ -677,9 +677,6 @@ impl Actor {
             return;
         };
         let edge = col_edge(col) + ANGLE;
-        if edge + from >= e.hit_right || edge + to <= e.hit_left {
-            return;
-        }
         let room = if self.facing_left {
             edge + from - e.hit_right
         } else {
@@ -729,10 +726,13 @@ impl Actor {
                 *timer = timer.saturating_sub(1);
             }
         }
+        // The bones never let go of the sword, not even falling.
+        self.armed |= self.who == Who::Skeleton;
         match (self.who, t.st.number) {
             (Who::Mouse, _) => self.think_mouse(t),
             (Who::Shadow, 4) => {
-                if self.room == 4 && self.x < 80 {
+                // The original keeps x in a byte: past the right edge it is small.
+                if self.room == 4 && self.x & 0xff < 80 {
                     self.gone = true;
                 } else if self.room == 4 {
                     self.press_forward();

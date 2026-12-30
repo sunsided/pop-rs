@@ -567,8 +567,15 @@ impl Actor {
             t.duel.sounds.push(Sound::Splat);
             (self.alive, self.frame) = (false, 185);
         }
-        self.alive &= self.strength > 0;
+        let dying = self.alive && self.strength <= 0;
         self.stunned = self.stunned.saturating_sub(1);
+        if dying && self.upside_down {
+            // The picture flips back first, which takes this tick.
+            self.upside_down = false;
+            self.read_input(input);
+            return;
+        }
+        self.alive &= !dying;
         if t.st.number == 0 {
             self.act_demo(t, t.duel.beaten);
         } else {
