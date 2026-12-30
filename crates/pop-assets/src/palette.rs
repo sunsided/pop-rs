@@ -26,6 +26,22 @@ const HUES: [Rgb; 12] = [
     [200.0, 90.0, 110.0],
 ];
 
+/// Share of the light that is everywhere, and how far a flame reaches, in pixels.
+const AMBIENT: f32 = 0.72;
+const REACH: f32 = 62.0;
+/// What a flame's light does to a surface, and what it adds even to the dark.
+const WARMTH: Rgb = [1.28, 1.08, 0.82];
+const HAZE: Rgb = [46.0, 22.0, 6.0];
+/// Steps from dark to light.
+const STEPS: f32 = 6.0;
+/// Bayer's pattern: when each of 4 by 4 dots takes the next step.
+const BAYER: [[f32; 4]; 4] = [
+    [0.0, 8.0, 2.0, 10.0],
+    [12.0, 4.0, 14.0, 6.0],
+    [3.0, 11.0, 1.0, 9.0],
+    [15.0, 7.0, 13.0, 5.0],
+];
+
 /// Colours closer than this, in each part, count as alike.
 const ALIKE: u8 = 70;
 /// Dots that differ less than this are no pattern.
@@ -45,6 +61,39 @@ pub fn modernize(frame: &mut Frame) {
     // Once more for patterns of patterns.
     melt(frame);
     melt(frame);
+}
+
+/// Light `frame` by the `flames` at these pixels alone, and dim the rest. The
+/// light falls off in steps with dots in between, like shades in the original.
+/// `time` in ticks makes them flicker.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+pub fn light(frame: &mut Frame, flames: &[(i32, i32)], time: u64) {
+    // Two waves that never quite meet again; no two flames in step.
+    let flicker = |(x, y): (i32, i32)| {
+        let time = (time % 100_000) as f32 + (7 * x + 13 * y) as f32;
+        1.0 + 0.05 * (time * 0.9).sin() + 0.04 * (time * 0.37).sin()
+    };
+    let flames: Vec<_> = flames.iter().map(|&at| (at, flicker(at))).collect();
+    let width = frame.width as usize;
+    for (i, pixel) in frame.pixels.chunks_exact_mut(4).enumerate() {
+        let (x, y) = (i % width, i / width);
+        let shine = |&((left, top), size): &((i32, i32), f32)| {
+            let (dx, dy) = (x as f32 - left as f32, y as f32 - top as f32);
+            (-(dx * dx + dy * dy) / (REACH * size).powi(2)).exp()
+        };
+        let sum: f32 = flames.iter().map(shine).sum();
+        let dots = (BAYER[y % 4][x % 4] + 0.5) / 16.0;
+        let lit = (sum.min(1.0) * STEPS + dots).floor() / STEPS;
+        for (part, (warmth, haze)) in pixel.iter_mut().zip(WARMTH.into_iter().zip(HAZE)) {
+            let share = AMBIENT + (warmth - AMBIENT) * lit;
+            // `as` keeps it within a byte.
+            *part = (f32::from(*part) * share + haze * lit).round() as u8;
+        }
+    }
 }
 
 /// Mix each dot with its neighbours where every other one is alike, in a row or
@@ -158,6 +207,19 @@ mod tests {
         assert!((2..6).all(|x| red(x).abs_diff(red(3)) < 5), "even");
         assert!((100..160).contains(&red(3)), "half way");
         assert!((9..16).all(|x| red(x) == bytes(DARK)[0]), "untouched");
+    }
+
+    #[test]
+    fn flames_light_what_is_near() {
+        let mut frame = Frame {
+            width: 280,
+            height: 192,
+            pixels: [100, 100, 100, 255].repeat(280 * 192),
+        };
+        light(&mut frame, &[(40, 40)], 0);
+        let near = frame.pixel(42, 41).unwrap();
+        assert!(near[0] > 150 && near[0] > near[2], "{near:?}");
+        assert_eq!(frame.pixel(270, 180).unwrap(), [72, 72, 72, 255]);
     }
 
     #[test]
