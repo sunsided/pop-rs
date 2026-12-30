@@ -2,7 +2,7 @@
 #
 # This repo has two halves:
 #   - the Rust workspace under crates/* (+ the generated ir/crate)
-#   - the Python lifter under tooling/pop_lifter (the current CI job)
+#   - the Python lifter under tooling/pop_lifter (its own CI job)
 #
 # Canonical entry points (build/test/fmt/lint/check/ci) drive the Rust
 # side; the Python lifter lives under the `lifter:*` namespace.
@@ -13,6 +13,10 @@ vars:
   PROFILE: '{{ .PROFILE | default "debug" }}'
   PROFILE_FLAG: '{{ if eq .PROFILE "release" }}--release{{ end }}'
   LIFTER_DIR: tooling/pop_lifter
+  # The hand-written crates; the generated ir/crate is left unformatted.
+  FMT_CRATES: -p pop-rs -p pop-assets -p pop-cli -p pop-difftest
+  # Off by default in `pop-cli`, so tests and lints must ask for them.
+  GUI_FEATURES: pop-cli/game,pop-cli/editor
 
 tasks:
   default:
@@ -102,21 +106,21 @@ tasks:
       - sh: command -v cargo
         msg: "cargo not found - install Rust from https://rustup.rs/"
     cmds:
-      - cargo test --workspace --all-targets {{.CLI_ARGS}}
+      - cargo test --workspace --all-targets --features {{.GUI_FEATURES}} {{.CLI_ARGS}}
 
   fmt:
-    desc: Format all Rust code.
+    desc: Format the hand-written Rust crates.
     aliases: [format]
     preconditions:
       - sh: command -v cargo
         msg: "cargo not found - install Rust from https://rustup.rs/"
     cmds:
-      - cargo fmt --all
+      - cargo fmt {{.FMT_CRATES}}
 
   fmt:check:
     desc: Check formatting without writing changes.
     cmds:
-      - cargo fmt --all --check
+      - cargo fmt {{.FMT_CRATES}} --check
 
   lint:
     desc: Lint the workspace with clippy (warnings as errors).
@@ -126,13 +130,13 @@ tasks:
       - sh: cargo clippy --version
         msg: "clippy not found - rustup component add clippy"
     cmds:
-      - cargo clippy --workspace --all-targets -- -D warnings
+      - cargo clippy --workspace --all-targets --features {{.GUI_FEATURES}} -- -D warnings
 
   lint:fix:
     desc: Run clippy and auto-apply fixes where possible.
     aliases: [fix]
     cmds:
-      - cargo clippy --workspace --all-targets --fix --allow-dirty --allow-staged
+      - cargo clippy --workspace --all-targets --features {{.GUI_FEATURES}} --fix --allow-dirty --allow-staged
 
   gen:anim:
     desc: "Regenerate crates/pop-assets/src/anim/generated.rs from the vendored FRAMEDEF/SEQTABLE source."

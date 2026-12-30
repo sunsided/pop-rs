@@ -5,18 +5,21 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   lifter:
     name: pop-lifter tests (incl. rustc compile-check)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           # The lifter tests read the vendored POP source; without the
           # submodule the `source_dir` fixture skips most of the suite.
           submodules: recursive
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
 
@@ -34,6 +37,36 @@ jobs:
         working-directory: tooling/pop_lifter
         run: pytest -q
 
+  rust:
+    name: Rust fmt, clippy + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The asset, level and world tests read the vendored POP data.
+          submodules: recursive
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+
+      # The game plays its sounds through ALSA.
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install --yes libasound2-dev
+
+      # Not `--all`: `ir/crate` is generated and deliberately unformatted.
+      - name: Check formatting
+        run: cargo fmt -p pop-rs -p pop-assets -p pop-cli -p pop-difftest --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --features pop-cli/game,pop-cli/editor -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --all-targets --features pop-cli/game,pop-cli/editor
+
   dependencies:
     name: Dependency Submission
     runs-on: ubuntu-latest
@@ -42,27 +75,29 @@ jobs:
       contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
 
       - name: Cache Cargo artifacts
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Install cargo-sbom
-        uses: psastras/sbom-rs/actions/install-cargo-sbom@cargo-sbom-v0.10.0
+        uses: psastras/sbom-rs/actions/install-cargo-sbom@9ecc460b937ac5558c4f8ebebc9e07d2bdbef67b # cargo-sbom-v0.10.0
 
       - name: Generate SBOM
         run: cargo-sbom --output-format=spdx_json_2_3 > sbom.json
 
       - name: Upload SBOM as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom
           path: sbom.json
 
       - name: Submit dependencies to GitHub
-        uses: advanced-security/spdx-dependency-submission-action@v0.2.0
+        uses: advanced-security/spdx-dependency-submission-action@169d22427d74f3faf93504e70b03eede8dab272a # v0.2.0
         with:
           filePath: sbom.json
