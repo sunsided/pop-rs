@@ -138,15 +138,19 @@ class _Ctx:
       resolved `(owner, target)` pair lands on the exact routine the crate
       would call.
     * `alias_idx` — flat alias→canonical map, only for the IR1 delegate.
+    * `max_steps` — statement / block budget for the run, `None` = no cap.
     """
 
     modules: tuple
     entry_owners: dict[str, list[str]]
     routine_by_module: dict[tuple[str, str], object]
     alias_idx: dict[str, str]
+    max_steps: int | None = None
 
 
-def _build_ctx(modules, alias_idx: dict[str, str]) -> _Ctx:
+def _build_ctx(
+    modules, alias_idx: dict[str, str], max_steps: int | None = None
+) -> _Ctx:
     entry_owners: dict[str, list[str]] = {}
     routine_by_module: dict[tuple[str, str], object] = {}
     for m in modules:
@@ -156,7 +160,7 @@ def _build_ctx(modules, alias_idx: dict[str, str]) -> _Ctx:
                 if m.name not in owners:
                     owners.append(m.name)
                 routine_by_module[(m.name, nm)] = r
-    return _Ctx(tuple(modules), entry_owners, routine_by_module, alias_idx)
+    return _Ctx(tuple(modules), entry_owners, routine_by_module, alias_idx, max_steps)
 
 
 def _resolve_call_ctx(ctx: _Ctx, home_module: str | None, target: str):
@@ -216,8 +220,13 @@ def run(
     y: int = 0,
     c: int = 0,
     aliases: dict[str, str] | None = None,
+    max_steps: int | None = None,
 ) -> Trace:
     """Execute `entry` in the given module set (mix of IR3 / IR1).
+
+    `max_steps` caps the statements + blocks executed; a run past it raises
+    `InterpError`. Unlike a wall-clock limit it cuts off at the same point
+    on every machine.
 
     Initial registers / carry default to zero; pass `a`/`x`/`y`/`c` to
     seed them (used by the differential harness to match a non-zero start
@@ -231,7 +240,7 @@ def run(
     alias_idx = _alias_index(modules)
     if aliases:
         alias_idx.update(aliases)
-    ctx = _build_ctx(modules, alias_idx)
+    ctx = _build_ctx(modules, alias_idx, max_steps)
 
     routine, owner = _resolve_entry(modules, entry)
     if routine is None:
@@ -304,6 +313,10 @@ def _exec_routine(routine, ctx: _Ctx, trace: Trace) -> None:
 
 
 def _exec_block(block: Block, ctx: _Ctx, trace: Trace) -> None:
+    # Count the block itself too, so an empty loop body still uses up steps.
+    trace.steps += 1 + len(block.stmts)
+    if ctx.max_steps is not None and trace.steps > ctx.max_steps:
+        raise InterpError(f"exceeded max_steps={ctx.max_steps}")
     for stmt in block.stmts:
         _exec_stmt(stmt, ctx, trace)
 

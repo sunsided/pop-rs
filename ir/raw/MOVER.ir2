@@ -19,8 +19,10 @@ fn searchtrob {
 
 fn addtrob {
   call searchtrob                  ; MOVER.S:130
+  cmp x, #0x00              ; MOVER.S:132
   if x != #0x00 goto :chdir  ; MOVER.S:133
   x = *numtrans@0x0095        ; MOVER.S:137
+  cmp x, #maxtr              ; MOVER.S:138
   if x == #maxtr goto :rts  ; MOVER.S:139
   x += 1                         ; MOVER.S:141
   *numtrans@0x0095 = x            ; MOVER.S:142
@@ -40,6 +42,7 @@ fn addtrob {
 
 fn addamob {
   x = *nummob@0x030d        ; MOVER.S:164
+  cmp x, #maxmob              ; MOVER.S:165
   if x == #maxmob goto :rts  ; MOVER.S:166
   x += 1                         ; MOVER.S:168
   *nummob@0x030d = x            ; MOVER.S:169
@@ -85,6 +88,7 @@ fn TRIGSLICER {
   *state@0x00f0 = a            ; MOVER.S:218
   a = *(BlueSpec@0x0026)[y]   ; MOVER.S:220
   if a == #0x00 goto :ok  ; MOVER.S:221
+  cmp a, #slicerRet              ; MOVER.S:222
   if a < #slicerRet goto ]rts  ; MOVER.S:223
 :ok:
   *trloc@0xb600 = y            ; MOVER.S:227
@@ -154,6 +158,7 @@ fn TRIGSPIKES {
   a = *(BlueSpec@0x0026)[y]   ; MOVER.S:324
   if a == #0x00 goto :ready  ; MOVER.S:325
   if pl goto ]rts       ; MOVER.S:327
+  cmp a, #0xff              ; MOVER.S:328
   if a == #0xff goto ]rts  ; MOVER.S:329
   a = #spiketimer                  ; MOVER.S:330
   *(BlueSpec@0x0026)[y] = a   ; MOVER.S:331
@@ -408,23 +413,13 @@ fn trigger  (aka :loop) {
   if eq goto :loop       ; MOVER.S:535
 :rts:
   return                           ; MOVER.S:537
-:loop:
-  a = *(trloc@0xb600 + x)   ; MOVER.S:109
-  cmp a, *trloc@0xb600    ; MOVER.S:110
-  if a != *trloc@0xb600 goto :next  ; MOVER.S:111
-  a = *(trscrn@0xb620 + x)   ; MOVER.S:112
-  cmp a, *trscrn@0xb620    ; MOVER.S:113
-  if a == *trscrn@0xb620 goto :rts  ; MOVER.S:114
-:next:
-  x -= 1                         ; MOVER.S:116
-  if x != #0x00 goto :loop  ; MOVER.S:117
-  goto :rts                ; MOVER.S:119
 }
 
 fn trigobj {
   if a != #gate goto :1  ; MOVER.S:548
   tail_call triggate                ; MOVER.S:549
 :1:
+  cmp a, #exit              ; MOVER.S:551
   if a != #exit goto :2  ; MOVER.S:552
   tail_call openexit                ; MOVER.S:553
 :2:
@@ -493,10 +488,10 @@ ANIMTRANS:
   call animobj                  ; MOVER.S:641
   x = *tempnt@0x0096        ; MOVER.S:643
   a = *trdirec@0xb640        ; MOVER.S:645
-  if a >=0 goto :1  ; MOVER.S:646
+  if a >=0 goto :1_2  ; MOVER.S:646
   a = #0xff                  ; MOVER.S:648
   patch *]cleanflag = a            ; MOVER.S:649
-:1:
+:1_2:
   *(trdirec@0xb640 + x) = a   ; MOVER.S:651
   x -= 1                         ; MOVER.S:653
   if x != #0x00 goto :loop  ; MOVER.S:654
@@ -754,6 +749,7 @@ fn animplate {
   push a                           ; MOVER.S:936
   call chgtimer                  ; MOVER.S:937
   a = pop                          ; MOVER.S:938
+  cmp a, #0x02              ; MOVER.S:939
   if a >= #0x02 goto ]rts  ; MOVER.S:940
   a = #PlateUp                  ; MOVER.S:942
   call addsound                  ; MOVER.S:943
@@ -803,6 +799,7 @@ fn animslicer {
 :done:
   a = *state@0x00f0        ; MOVER.S:1004
   a = a & #0x7f              ; MOVER.S:1005
+  cmp a, #slicerRet              ; MOVER.S:1006
   if a >= #slicerRet goto ]rts  ; MOVER.S:1007
   tail_call redslicer                ; MOVER.S:1009
 ]rts:
@@ -1311,6 +1308,7 @@ fn mobfloor {
   a = *mobvel@0xb690        ; MOVER.S:1658
   if a <0 goto ]rts  ; MOVER.S:1659
 :ok1:
+  cmp a, #FFtermvel              ; MOVER.S:1661
   if a >= #FFtermvel goto :tv  ; MOVER.S:1662
   c = 0                            ; MOVER.S:1663
   a = a + #FFaccel + c              ; MOVER.S:1664
@@ -1321,6 +1319,7 @@ fn mobfloor {
   *moby@0xb670 = a            ; MOVER.S:1669
   x = *mobscrn@0xb680        ; MOVER.S:1673
   if x == #0x00 goto :null  ; MOVER.S:1674
+  cmp a, #0xe2              ; MOVER.S:1676
   if a >= #0xe2 goto :fallon  ; MOVER.S:1677
   x = *moblevel@0xb6b0        ; MOVER.S:1679
   cmp a, *(BlockAy+1@0x1284 + x)   ; MOVER.S:1680
@@ -1335,7 +1334,9 @@ fn mobfloor {
   *tempscrn@0x0093 = a            ; MOVER.S:1695
   call rdblock1                  ; MOVER.S:1697
   *underFF@0x00f6 = a            ; MOVER.S:1698
+  cmp a, #space              ; MOVER.S:1700
   if a == #space goto :passthru  ; MOVER.S:1701
+  cmp a, #loose              ; MOVER.S:1703
   if a != #loose goto :crash  ; MOVER.S:1704
   call knockloose                  ; MOVER.S:1709
   goto :passthru                ; MOVER.S:1711
@@ -1360,10 +1361,11 @@ fn mobfloor {
   return                           ; MOVER.S:1739
 :null:
   a = *moby@0xb670        ; MOVER.S:1744
+  cmp a, #192+17              ; MOVER.S:1745
   if a < #192+17 goto ]rts  ; MOVER.S:1746
   a = #-disappeartime                  ; MOVER.S:1748
   *mobvel@0xb690 = a            ; MOVER.S:1749
-]rts:
+]rts_2:
   return                           ; MOVER.S:1751
 }
 
@@ -1391,6 +1393,7 @@ fn makespace {
   *(BlueType@0x0024)[y] = a   ; MOVER.S:1790
   a = #0x00                  ; MOVER.S:1797
   x = *BGset1@0x0303        ; MOVER.S:1798
+  cmp x, #0x01              ; MOVER.S:1799
   if x != #0x01 goto ]rts  ; MOVER.S:1800
   a = #0x01                  ; MOVER.S:1801
 ]rts:
@@ -1400,6 +1403,7 @@ fn makespace {
 fn passthru {
   *moblevel@0xb6b0 += 1                         ; MOVER.S:1808
   a = *moblevel@0xb6b0        ; MOVER.S:1810
+  cmp a, #0x03              ; MOVER.S:1811
   if a < #0x03 goto ]rts  ; MOVER.S:1812
   a = *moby@0xb670        ; MOVER.S:1817
   c = 1                            ; MOVER.S:1818
@@ -1448,6 +1452,7 @@ fn makerubble {
 
 fn markmob {
   a = *mobscrn@0xb680        ; MOVER.S:1876
+  cmp a, *VisScrn@0x00cb    ; MOVER.S:1877
   if a != *VisScrn@0x00cb goto ]rts  ; MOVER.S:1878
   a = #loosewipe                  ; MOVER.S:1880
   *height@0x0004 = a            ; MOVER.S:1881
@@ -1477,16 +1482,20 @@ fn checkcrush {
 
 fn chcrush1 {
   a = *mobscrn@0xb680        ; MOVER.S:1911
+  cmp a, *CharScrn@0x004b    ; MOVER.S:1912
   if a != *CharScrn@0x004b goto :no  ; MOVER.S:1913
   a = *mobx@0xb660        ; MOVER.S:1915
   a = a >> 1                       ; MOVER.S:1916
   a = a >> 1                       ; MOVER.S:1917
+  cmp a, *CharBlockX@0x0044    ; MOVER.S:1918
   if a != *CharBlockX@0x0044 goto :no  ; MOVER.S:1919
   a = *moby@0xb670        ; MOVER.S:1921
+  cmp a, *CharY@0x0042    ; MOVER.S:1922
   if a >= *CharY@0x0042 goto :no  ; MOVER.S:1923
   a = *CharY@0x0042        ; MOVER.S:1925
   c = 1                            ; MOVER.S:1926
   a = a - #CrushDist - (1 - c)        ; MOVER.S:1927
+  cmp a, *moby@0xb670    ; MOVER.S:1928
   if a >= *moby@0xb670 goto :no  ; MOVER.S:1929
   c = 1                            ; MOVER.S:1930
   return                           ; MOVER.S:1931
@@ -1547,12 +1556,15 @@ fn ATM {
   a = *mobscrn@0xb680        ; MOVER.S:2010
   if a != *VisScrn@0x00cb goto :ok2  ; MOVER.S:2012
   a = *moby@0xb670        ; MOVER.S:2014
+  cmp a, #192+17              ; MOVER.S:2015
   if a < #192+17 goto :ok  ; MOVER.S:2016
   return                           ; MOVER.S:2017
 :ok2:
+  cmp a, *scrnBelow@0x0034    ; MOVER.S:2019
   if a != *scrnBelow@0x0034 goto ]rts  ; MOVER.S:2020
   a = *moby@0xb670        ; MOVER.S:2022
   if a >= #0xef goto :ok1  ; MOVER.S:2024
+  cmp a, #0x11              ; MOVER.S:2025
   if a >= #0x11 goto ]rts  ; MOVER.S:2026
 :ok1:
   c = 0                            ; MOVER.S:2028

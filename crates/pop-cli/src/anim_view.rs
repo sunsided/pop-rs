@@ -28,6 +28,7 @@ use pop_assets::draz::image_table::{Image, ImageTable};
 use pop_assets::hires::{render_linear, RenderMode};
 use pop_assets::level::{Level, Tile, TileKind};
 use pop_assets::scene::{self, Anim, BiomeTables};
+use pop_assets::sprite::mirror_byte;
 
 /// On-screen magnification of the previewed character sprite.
 const PREVIEW_SCALE: f32 = 2.0;
@@ -548,9 +549,9 @@ impl AnimViewer {
             return;
         }
         let now = Instant::now();
-        let due = self.last_step.map_or(true, |t| {
-            now.duration_since(t).as_millis() >= u128::from(self.speed_ms)
-        });
+        let due = self
+            .last_step
+            .is_none_or(|t| now.duration_since(t).as_millis() >= u128::from(self.speed_ms));
         if due {
             self.last_step = Some(now);
             match self.mode {
@@ -691,7 +692,7 @@ fn load_chtabs(dir: &Path, guard: GuardKind) -> Vec<Option<ImageTable>> {
 
 /// Mirror a CHTAB sprite bitmap horizontally: reverse the byte order within
 /// each row and flip every byte's 7 pixel bits (keeping bit 7, the palette /
-/// half-dot bit). Matches `pop_assets::sprite::composite_hires`'s `flip_h`.
+/// half-dot bit). Matches `pop_assets::sprite::draw_character`'s `flip_h`.
 fn mirror_bitmap(img: &Image) -> Vec<u8> {
     let w = usize::from(img.width_bytes);
     let h = usize::from(img.height);
@@ -699,18 +700,6 @@ fn mirror_bitmap(img: &Image) -> Vec<u8> {
     for y in 0..h {
         for x in 0..w {
             out[y * w + (w - 1 - x)] = mirror_byte(img.bitmap[y * w + x]);
-        }
-    }
-    out
-}
-
-/// Reverse the 7 pixel bits of a hi-res byte (bit 0 = leftmost), keeping
-/// bit 7.
-fn mirror_byte(b: u8) -> u8 {
-    let mut out = b & 0x80;
-    for i in 0..7 {
-        if b & (1 << i) != 0 {
-            out |= 1 << (6 - i);
         }
     }
     out

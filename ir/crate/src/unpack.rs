@@ -321,11 +321,9 @@ pub fn WipeRgtExp(cpu: &mut Cpu) {
     cpu.set_a(0x00);
     cpu.mem[sym::XClmPos] = cpu.reg.a;
     loop {
-        cpu.set_a(0x00);
-        cpu.mem[sym::YScrPos] = cpu.reg.a;
+        cpu.mem[sym::YScrPos] = 0x00;
         ExpandClm(cpu);
-        cpu.set_a(0x01);
-        cpu.mem[sym::YScrPos] = cpu.reg.a;
+        cpu.mem[sym::YScrPos] = 0x01;
         ExpandClm(cpu);
         let _v = cpu.mem[sym::XClmPos].wrapping_add(1);
         cpu.mem[sym::XClmPos] = _v;
@@ -487,177 +485,51 @@ pub fn DeltaExp(cpu: &mut Cpu) {
 
 #[doc(alias = ":Loop")]
 pub fn ExpandClm(cpu: &mut Cpu) {
-    let mut pc: u32 = 0;
-    loop {
-        match pc {
-            0 => {
-                cpu.set_y(0x00);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                cpu.mem[sym::ByteHld] = cpu.reg.a;
-                cpu.set_a(cpu.reg.a & 0x80);
-                if cpu.reg.a == 0x00 {
-                    pc = 4;
-                } else {
-                    pc = 1;
-                }
-            }
-            1 => {
-                cpu.set_y(0x01);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                cpu.set_x(cpu.reg.a);
-                cpu.set_a(cpu.mem[sym::ByteHld]);
-                cpu.set_a(cpu.reg.a & 0x7f);
-                ExpClmSeq(cpu);
-                cpu.flags.c = false;
-                cpu.set_a(cpu.mem[sym::CrnDatPtr]);
-                let _r = (cpu.reg.a as u16) + (0x02) as u16 + (cpu.flags.c as u16);
-                cpu.flags.c = (_r >> 8) != 0;
-                cpu.set_a(_r as u8);
-                cpu.mem[sym::CrnDatPtr] = cpu.reg.a;
-                if !cpu.flags.c {
-                    pc = 3;
-                } else {
-                    pc = 2;
-                }
-            }
-            2 => {
-                let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                cpu.mem[sym::CrnDatPtr + 1] = _v;
-                cpu.set_nz(_v);
-                pc = 3;
-            }
-            3 => {
-                pc = 7;
-            }
-            4 => {
-                cpu.set_a(cpu.mem[sym::ByteHld]);
-                cpu.set_x(0x01);
-                ExpClmSeq(cpu);
-                let _v = cpu.mem[sym::CrnDatPtr].wrapping_add(1);
-                cpu.mem[sym::CrnDatPtr] = _v;
-                cpu.set_nz(_v);
-                if !cpu.flags.z {
-                    pc = 6;
-                } else {
-                    pc = 5;
-                }
-            }
-            5 => {
-                let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                cpu.mem[sym::CrnDatPtr + 1] = _v;
-                cpu.set_nz(_v);
-                pc = 6;
-            }
-            6 => {
-                pc = 7;
-            }
-            7 => {
-                cpu.set_a(cpu.mem[sym::YScrPos]);
-                let _o: u8 = 0xc0;
-                cpu.flags.c = cpu.reg.a >= _o;
-                cpu.flags.z = cpu.reg.a == _o;
-                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a < 0xc0 {
-                    pc = 9;
-                } else {
-                    pc = 8;
-                }
-            }
-            8 => {
-                return;
-            }
-            9 => {
-                cpu.set_y(0x00);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                let _o: u8 = 0xff;
-                cpu.flags.c = cpu.reg.a >= _o;
-                cpu.flags.z = cpu.reg.a == _o;
-                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a == 0xff {
-                    pc = 14;
-                } else {
-                    pc = 10;
-                }
-            }
-            10 => {
-                cpu.mem[sym::ByteHld] = cpu.reg.a;
-                cpu.set_a(cpu.reg.a & 0x80);
-                if cpu.reg.a == 0x00 {
-                    pc = 4;
-                } else {
-                    pc = 11;
-                }
-            }
-            11 => {
-                cpu.set_a(cpu.mem[sym::ByteHld]);
-                cpu.set_a(cpu.reg.a & 0x7f);
-                if cpu.reg.a == 0x00 {
-                    pc = 16;
-                } else {
-                    pc = 12;
-                }
-            }
-            12 => {
-                cpu.set_x(cpu.reg.a);
-                cpu.set_y(0x01);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                ExpClmSeq1(cpu);
-                cpu.flags.c = false;
-                cpu.set_a(cpu.mem[sym::CrnDatPtr]);
-                let _r = (cpu.reg.a as u16) + (0x02) as u16 + (cpu.flags.c as u16);
-                cpu.flags.c = (_r >> 8) != 0;
-                cpu.set_a(_r as u8);
-                cpu.mem[sym::CrnDatPtr] = cpu.reg.a;
-                if !cpu.flags.c {
-                    pc = 3;
-                } else {
-                    pc = 13;
-                }
-            }
-            13 => {
-                let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                cpu.mem[sym::CrnDatPtr + 1] = _v;
-                cpu.set_nz(_v);
-                pc = 3;
-            }
-            14 => {
-                cpu.mem[sym::RAMRDmain] = cpu.reg.a;
-                pc = 15;
-            }
-            15 => {
-                return;
-            }
-            16 => {
-                cpu.set_y(0x01);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                cpu.mem[sym::XClmPos] = cpu.reg.a;
-                cpu.set_y(0x02);
-                cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
-                cpu.mem[sym::YScrPos] = cpu.reg.a;
-                cpu.flags.c = false;
-                cpu.set_a(cpu.mem[sym::CrnDatPtr]);
-                let _r = (cpu.reg.a as u16) + (0x03) as u16 + (cpu.flags.c as u16);
-                cpu.flags.c = (_r >> 8) != 0;
-                cpu.set_a(_r as u8);
-                cpu.mem[sym::CrnDatPtr] = cpu.reg.a;
-                if !cpu.flags.c {
-                    pc = 18;
-                } else {
-                    pc = 17;
-                }
-            }
-            17 => {
-                let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                cpu.mem[sym::CrnDatPtr + 1] = _v;
-                cpu.set_nz(_v);
-                pc = 18;
-            }
-            18 => {
-                pc = 7;
-            }
-            _ => unreachable!(),
+    cpu.set_y(0x00);
+    cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
+    cpu.mem[sym::ByteHld] = cpu.reg.a;
+    cpu.set_a(cpu.reg.a & 0x80);
+    if cpu.reg.a == 0x00 {
+        cpu.set_a(cpu.mem[sym::ByteHld]);
+        cpu.set_x(0x01);
+        ExpClmSeq(cpu);
+        let _v = cpu.mem[sym::CrnDatPtr].wrapping_add(1);
+        cpu.mem[sym::CrnDatPtr] = _v;
+        cpu.set_nz(_v);
+        if cpu.flags.z {
+            let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
+            cpu.mem[sym::CrnDatPtr + 1] = _v;
+            cpu.set_nz(_v);
+        }
+    } else {
+        cpu.set_y(0x01);
+        cpu.set_a(cpu.mem[((cpu.mem[sym::CrnDatPtr] as usize | (cpu.mem[sym::CrnDatPtr + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
+        cpu.set_x(cpu.reg.a);
+        cpu.set_a(cpu.mem[sym::ByteHld]);
+        cpu.set_a(cpu.reg.a & 0x7f);
+        ExpClmSeq(cpu);
+        cpu.flags.c = false;
+        cpu.set_a(cpu.mem[sym::CrnDatPtr]);
+        let _r = (cpu.reg.a as u16) + (0x02) as u16 + (cpu.flags.c as u16);
+        cpu.flags.c = (_r >> 8) != 0;
+        cpu.set_a(_r as u8);
+        cpu.mem[sym::CrnDatPtr] = cpu.reg.a;
+        if cpu.flags.c {
+            let _v = cpu.mem[sym::CrnDatPtr + 1].wrapping_add(1);
+            cpu.mem[sym::CrnDatPtr + 1] = _v;
+            cpu.set_nz(_v);
         }
     }
+    cpu.set_a(cpu.mem[sym::YScrPos]);
+    let _o: u8 = 0xc0;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a < 0xc0 {
+        ExpandClm(cpu);
+        return;
+    }
+    return;
 }
 
 pub fn ExpClmSeq(cpu: &mut Cpu) {
@@ -774,112 +646,30 @@ pub fn DELTAEXPWIPE(cpu: &mut Cpu) {
 
 #[doc(alias = "_inverty")]
 pub fn INVERTY(cpu: &mut Cpu) {
-    let mut pc: u32 = 0;
+    cpu.set_x(0xbf);  // low line
+    cpu.set_y(0x00);  // high line
     loop {
-        match pc {
-            0 => {
-                cpu.set_x(0xbf);  // low line
-                cpu.set_y(0x00);  // high line
-                pc = 6;
-            }
-            1 => {
-                cpu.set_a(cpu.mem[(sym::YLO + cpu.reg.x as usize) & 0xffff]);
-                cpu.stack.push(cpu.reg.a);
-                cpu.set_a(cpu.mem[(sym::YLO + cpu.reg.y as usize) & 0xffff]);
-                cpu.mem[(sym::YLO + cpu.reg.x as usize) & 0xffff] = cpu.reg.a;
-                let _v = cpu.stack.pop().expect("pla on empty stack");
-                cpu.set_a(_v);
-                cpu.mem[(sym::YLO + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
-                cpu.set_a(cpu.mem[(sym::YHI + cpu.reg.x as usize) & 0xffff]);
-                cpu.stack.push(cpu.reg.a);
-                cpu.set_a(cpu.mem[(sym::YHI + cpu.reg.y as usize) & 0xffff]);
-                cpu.mem[(sym::YHI + cpu.reg.x as usize) & 0xffff] = cpu.reg.a;
-                let _v = cpu.stack.pop().expect("pla on empty stack");
-                cpu.set_a(_v);
-                cpu.mem[(sym::YHI + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
-                cpu.set_x(cpu.reg.x.wrapping_sub(1));
-                cpu.set_y(cpu.reg.y.wrapping_add(1));
-                let _o: u8 = 0x60;
-                cpu.flags.c = cpu.reg.y >= _o;
-                cpu.flags.z = cpu.reg.y == _o;
-                cpu.flags.n = (cpu.reg.y.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.y < 0x60 {
-                    pc = 6;
-                } else {
-                    pc = 2;
-                }
-            }
-            2 => {
-                return;
-            }
-            3 => {
-                cpu.set_a(0x41);
-                cpu.set_x(cpu.mem[sym::BBundID]);
-                let _o: u8 = 0xa9;
-                cpu.flags.c = cpu.reg.x >= _o;
-                cpu.flags.z = cpu.reg.x == _o;
-                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.x == 0xa9 {
-                    pc = 5;
-                } else {
-                    pc = 4;
-                }
-            }
-            4 => {
-                cpu.set_a(0x42);
-                pc = 5;
-            }
-            5 => {
-                cpu.mem[sym::msg2] = cpu.reg.a;
-                BLACKOUT(cpu);
-                cpu.mem[sym::RAMWRTmain] = cpu.reg.a;
-                cpu.set_x(0x00);
-                pc = 6;
-            }
-            6 => {
-                cpu.set_a(cpu.mem[(sym::msg1 + cpu.reg.x as usize) & 0xffff]);
-                let _o: u8 = 0x40;
-                cpu.flags.c = cpu.reg.a >= _o;
-                cpu.flags.z = cpu.reg.a == _o;
-                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a == 0x40 {
-                    pc = 8;
-                } else {
-                    pc = 7;
-                }
-            }
-            7 => {
-                cpu.mem[(0x052a + cpu.reg.x as usize) & 0xffff] = cpu.reg.a;
-                cpu.set_x(cpu.reg.x.wrapping_add(1));
-                if (cpu.reg.x as i8) >= 0 {
-                    pc = 6;
-                } else {
-                    pc = 8;
-                }
-            }
-            8 => {
-                cpu.mem[sym::RAMWRTaux] = cpu.reg.a;
-                crate::grafix::WHOOP(cpu);
-                pc = 9;
-            }
-            9 => {
-                cpu.set_a(cpu.mem[0xc000]);
-                cpu.set_a(cpu.reg.a | cpu.mem[0xc061]);
-                cpu.set_a(cpu.reg.a | cpu.mem[0xc062]);
-                if (cpu.reg.a as i8) >= 0 {
-                    pc = 9;
-                } else {
-                    pc = 10;
-                }
-            }
-            10 => {
-                cpu.mem[0xc010] = cpu.reg.a;
-                CLR(cpu);
-                return;
-            }
-            _ => unreachable!(),
+        cpu.set_a(cpu.mem[(sym::YLO + cpu.reg.x as usize) & 0xffff]);
+        let tmp0 = cpu.reg.a;
+        cpu.mem[(sym::YLO + cpu.reg.x as usize) & 0xffff] = cpu.mem[(sym::YLO + cpu.reg.y as usize) & 0xffff];
+        cpu.reg.a = tmp0;
+        cpu.mem[(sym::YLO + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+        cpu.set_a(cpu.mem[(sym::YHI + cpu.reg.x as usize) & 0xffff]);
+        let tmp1 = cpu.reg.a;
+        cpu.mem[(sym::YHI + cpu.reg.x as usize) & 0xffff] = cpu.mem[(sym::YHI + cpu.reg.y as usize) & 0xffff];
+        cpu.reg.a = tmp1;
+        cpu.mem[(sym::YHI + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+        cpu.set_x(cpu.reg.x.wrapping_sub(1));
+        cpu.set_y(cpu.reg.y.wrapping_add(1));
+        let _o: u8 = 0x60;
+        cpu.flags.c = cpu.reg.y >= _o;
+        cpu.flags.z = cpu.reg.y == _o;
+        cpu.flags.n = (cpu.reg.y.wrapping_sub(_o) >> 7) != 0;
+        if !(cpu.reg.y < 0x60) {
+            break;
         }
     }
+    return;
 }
 
 #[doc(alias = "prompt")]

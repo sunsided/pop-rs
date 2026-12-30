@@ -27,7 +27,7 @@
 //! | Animation     | Deferred — #89 (`SEQTABLE.S` / `SEQDATA.S` / `FRAMEDEF.S`).|
 //!
 //! Tile rendering still uses solid colours per [`TileKind`] with the
-//! `short_name()` overlaid (optional). Real `IMG.BGTAB.*` sprite
+//! `short_name()` overlaid (optional). Real `IMG.BGTAB*` sprite
 //! compositing is the next iteration and slots cleanly into
 //! [`draw_tile`] — swap the `painter.rect_filled` call for a textured
 //! quad.
@@ -412,12 +412,6 @@ struct EditorApp {
     /// rooms scrolled off-screen — the dominant cost in large levels
     /// (e.g. LV9), where torches put most rooms in `animated_rooms`.
     last_canvas_rect: Option<Rect>,
-    /// Per-room `(col, row)` cells that draw a sprite truncated in the
-    /// biome's own tables (#112) — worked around by the renderer but
-    /// flagged in the editor. Indexed `0..ROOMS_PER_LEVEL`.
-    conflict_cells: Vec<Vec<(usize, usize)>>,
-    /// Toggle for the loading-conflict cell markers.
-    show_conflicts: bool,
     /// `Some((room, col, row))` when the mouse is hovering over a
     /// tile; surfaces in the status bar.
     hover: Option<(u8, u8, u8)>,
@@ -449,12 +443,6 @@ struct EditorApp {
     /// Diagnostic from the last sprite-load attempt, shown next to the
     /// `Real sprites` checkbox when it's empty.
     render_status: String,
-    /// Cumulative non-fatal asset-completeness warnings from
-    /// [`BiomeTables::load_diagnostics`] — surfaced as a one-line
-    /// banner in the toolbar so users wondering why their tower-biome
-    /// floors have gaps find the writeup in one hop. See
-    /// `docs/copy-protection.md`.
-    asset_warnings: Vec<String>,
 }
 
 /// Pixels per tile at zoom == 1.0. Matches the real BGTAB cell shape:
@@ -485,8 +473,6 @@ impl EditorApp {
             last_anim_step: None,
             animated_rooms: Vec::new(),
             last_canvas_rect: None,
-            conflict_cells: Vec::new(),
-            show_conflicts: true,
             hover: None,
             pending_fit: true,
             pending_initial_load: true,
@@ -495,12 +481,12 @@ impl EditorApp {
             room_textures: Vec::new(),
             room_bytes: Vec::new(),
             render_status: String::new(),
-            asset_warnings: Vec::new(),
         }
     }
 
     /// Render every placed room of the loaded level into an egui
     /// texture. Called on level load and when the render mode changes.
+    #[allow(clippy::too_many_lines)] // one linear pass; splitting it only hides the order
     fn refresh_room_textures(&mut self, ctx: &egui::Context, anim: Anim, only: Option<&[usize]>) {
         let full = only.is_none();
         if full {
@@ -508,9 +494,6 @@ impl EditorApp {
             self.room_bytes.clear();
             self.current_biome = None;
             self.render_status.clear();
-            // Recomputed below for the level's own biome — otherwise a
-            // tower-biome warning lingers after switching to a clean level.
-            self.asset_warnings.clear();
         }
         let Some(level) = &self.state.loaded_level else {
             return;
@@ -548,19 +531,6 @@ impl EditorApp {
             Some(t) => t,
             None => match BiomeTables::load(&root, biome) {
                 Ok(t) => {
-                    // The tower (bgset 2) BGTAB is partly truncated by the
-                    // 3.5" rebuild (#112). Attach a complete dungeon set as
-                    // a fallback so placeholder sprites (e.g. looseb 0x1b)
-                    // render with the real (and same blue-family) dungeon
-                    // sprite instead of a gap.
-                    let t = if biome == Biome::Tower {
-                        match BiomeTables::load(&root, Biome::Dungeon) {
-                            Ok(fb) => t.with_fallback(fb),
-                            Err(_) => t,
-                        }
-                    } else {
-                        t
-                    };
                     self.biome_cache.insert(biome, t);
                     self.biome_cache.get(&biome).expect("just inserted")
                 }
@@ -570,21 +540,6 @@ impl EditorApp {
                 }
             },
         };
-        // Surface this biome's truncation diagnostics. Recomputed each
-        // full refresh (asset_warnings was cleared above) so the banner
-        // tracks the current level rather than accumulating across every
-        // biome visited. `load_diagnostics` still reports red's truncated
-        // sprites even with the dungeon fallback attached — the banner
-        // notes the assets are incomplete; the fallback just keeps them
-        // from rendering as gaps.
-        if full {
-            for issue in tables.load_diagnostics() {
-                let msg = format!("{issue}");
-                if !self.asset_warnings.contains(&msg) {
-                    self.asset_warnings.push(msg);
-                }
-            }
-        }
         let mode = if self.ntsc_mode {
             RenderMode::NtscColor
         } else {
@@ -639,16 +594,6 @@ impl EditorApp {
                             .any(|t| scene::is_animated_kind(t.kind))
                 })
                 .map(|(idx, _)| idx)
-                .collect();
-            // Cache loading-conflict cells per room for the marker overlay.
-            self.conflict_cells = (0..ROOMS_PER_LEVEL)
-                .map(|idx| {
-                    u8::try_from(idx + 1)
-                        .ok()
-                        .filter(|_| layout.positions[idx].is_some())
-                        .map(|room_id| scene::conflicted_cells(level, room_id, tables))
-                        .unwrap_or_default()
-                })
                 .collect();
             self.render_status = format!(
                 "{} sprites ready ({} rooms)",
@@ -875,8 +820,8 @@ impl EditorApp {
         self.zoom = fit_zoom_w.min(fit_zoom_h).clamp(MIN_ZOOM, MAX_ZOOM);
         // Centre the bounding box in the viewport.
         let center_world = Vec2::new(
-            (bb_min.0 as f32 + bb_max.0 as f32) * 0.5 * BASE_TILE_W * self.zoom,
-            (bb_min.1 as f32 + bb_max.1 as f32) * 0.5 * BASE_TILE_H * self.zoom,
+            f32::midpoint(bb_min.0 as f32, bb_max.0 as f32) * BASE_TILE_W * self.zoom,
+            f32::midpoint(bb_min.1 as f32, bb_max.1 as f32) * BASE_TILE_H * self.zoom,
         );
         let viewport_center =
             (viewport.min.to_vec2() + viewport.max.to_vec2()) * 0.5 - viewport.min.to_vec2();
@@ -970,7 +915,6 @@ impl EditorApp {
                     self.state.set_root(p);
                     self.biome_cache.clear();
                     self.room_textures.clear();
-                    self.asset_warnings.clear();
                     self.pending_initial_load = true;
                 }
             }
@@ -1002,10 +946,6 @@ impl EditorApp {
             ui.checkbox(&mut self.show_labels, "tile labels");
             ui.checkbox(&mut self.show_room_ids, "room IDs");
             ui.checkbox(&mut self.show_coords, "cell coords");
-            ui.checkbox(&mut self.show_conflicts, "⚠ conflicts")
-                .on_hover_text(
-                    "Mark cells whose sprite was truncated in the biome (#112) and worked around",
-                );
             ui.separator();
             if ui.button("Fit view").clicked() {
                 self.pending_fit = true;
@@ -1021,26 +961,6 @@ impl EditorApp {
             if !self.render_status.is_empty() {
                 ui.separator();
                 ui.label(&self.render_status);
-            }
-            if !self.asset_warnings.is_empty() {
-                ui.separator();
-                // Banner in warning yellow with a tooltip carrying the
-                // full message + a pointer at the writeup.
-                let count = self.asset_warnings.len();
-                let summary = if count == 1 {
-                    "asset warning".to_string()
-                } else {
-                    format!("{count} asset warnings")
-                };
-                let label = egui::RichText::new(format!("⚠ {summary}"))
-                    .color(Color32::from_rgb(240, 200, 80));
-                ui.label(label).on_hover_ui(|ui| {
-                    for w in &self.asset_warnings {
-                        ui.label(w);
-                    }
-                    ui.add_space(4.0);
-                    ui.label("See docs/copy-protection.md for the workaround.");
-                });
             }
         });
         action
@@ -1079,7 +999,7 @@ impl EditorApp {
             ui.label(format!("status: {}", self.state.status));
             ui.separator();
             if let Some((room, col, row)) = self.hover {
-                let block = u16::from(row) * ROOM_WIDTH as u16 + u16::from(col);
+                let block = usize::from(row) * ROOM_WIDTH + usize::from(col);
                 ui.label(format!(
                     "hover: room {room} tile ({col}, {row}) block {block}"
                 ));
@@ -1143,6 +1063,7 @@ impl EditorApp {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_lines)] // one linear pass; splitting it only hides the order
     fn draw_one_room(
         &self,
         painter: &egui::Painter,
@@ -1212,21 +1133,6 @@ impl EditorApp {
         if self.show_coords {
             draw_cell_coords(painter, panel_rect.min, self.pan, tile_w, tile_h, rx, ry);
         }
-        if self.show_conflicts {
-            if let Some(cells) = self.conflict_cells.get(room_idx) {
-                for &(col, row) in cells {
-                    draw_conflict_marker(
-                        painter,
-                        panel_rect.min,
-                        self.pan,
-                        tile_w,
-                        tile_h,
-                        rx + i32::try_from(col).unwrap_or(0),
-                        ry + i32::try_from(row).unwrap_or(0),
-                    );
-                }
-            }
-        }
         if snapshot.prince.screen == room_id {
             if let Some((col, row)) = snapshot.prince.col_row() {
                 draw_marker(
@@ -1274,7 +1180,7 @@ impl EditorApp {
             painter.rect_stroke(
                 room_rect,
                 0.0,
-                Stroke::new(1.5, Color32::from_rgb(70, 70, 100)),
+                Stroke::new(1.5_f32, Color32::from_rgb(70, 70, 100)),
             );
         }
     }
@@ -1441,7 +1347,7 @@ fn draw_cell_coords(
     let top = origin.y + room_top_tiles as f32 * tile_h;
     let right = left + ROOM_WIDTH as f32 * tile_w;
     let bottom = top + ROOM_HEIGHT as f32 * tile_h;
-    let grid = Stroke::new(1.0, Color32::from_rgba_unmultiplied(220, 40, 40, 150));
+    let grid = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(220, 40, 40, 150));
     for c in 0..=ROOM_WIDTH {
         let x = left + c as f32 * tile_w;
         painter.line_segment([Pos2::new(x, top), Pos2::new(x, bottom)], grid);
@@ -1505,36 +1411,6 @@ fn draw_marker(
         text,
         egui::FontId::proportional((r * 1.1).clamp(8.0, 18.0)),
         Color32::WHITE,
-    );
-}
-
-/// Flag a cell whose sprite was truncated in the biome and worked
-/// around (#112): a small amber asterisk in the cell's top-right corner.
-#[allow(clippy::cast_precision_loss)]
-fn draw_conflict_marker(
-    painter: &egui::Painter,
-    panel_origin: Pos2,
-    pan: Vec2,
-    tile_w: f32,
-    tile_h: f32,
-    tile_x: i32,
-    tile_y: i32,
-) {
-    if tile_w < 12.0 {
-        return;
-    }
-    // Top-right corner (clear of the top-left label and bottom-right
-    // coordinate overlays).
-    let cx = panel_origin.x + pan.x + (tile_x as f32 + 1.0) * tile_w - tile_w * 0.16;
-    let cy = panel_origin.y + pan.y + tile_y as f32 * tile_h + tile_h * 0.16;
-    let r = (tile_h * 0.14).clamp(5.0, 11.0);
-    painter.circle_filled(Pos2::new(cx, cy), r, Color32::from_black_alpha(180));
-    painter.text(
-        Pos2::new(cx, cy),
-        egui::Align2::CENTER_CENTER,
-        "✶",
-        egui::FontId::proportional((r * 1.6).clamp(8.0, 18.0)),
-        Color32::from_rgb(255, 180, 0),
     );
 }
 
@@ -1666,7 +1542,7 @@ mod tests {
     fn state_with_no_root_has_no_levels() {
         let state = EditorState::new(None);
         assert!(state.root.is_none());
-        assert!(state.level_paths.is_empty());
+        assert_eq!(state.level_paths, [] as [std::path::PathBuf; 0]);
         assert!(state.loaded_level.is_none());
         assert!(state.layout.is_none());
     }

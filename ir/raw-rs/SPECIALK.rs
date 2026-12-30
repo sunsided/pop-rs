@@ -178,6 +178,10 @@ impl Cpu {
             self.freeze();
             return;
         }
+        let _o: u8 = 0x9b;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != 0x9b {
             self.set_x(0x00);
             self.mem[sym::SINGSTEP] = self.reg.x;
@@ -421,6 +425,10 @@ impl Cpu {
         return;
     }
 
+    fn TempDevel(&mut self) {
+        return;
+    }
+
     // aliases: ]sm
     fn postload(&mut self) {
         self.set_a(0xa9);
@@ -444,6 +452,59 @@ impl Cpu {
         }
         self.mem[sym::keybufptr] = self.reg.x;
         self.mem[(sym::keybuf + self.reg.x as usize) & 0xffff] = self.reg.a;
+        return;
+    }
+
+    fn checkcodes(&mut self) {
+        self.set_a(0x1c);
+        self.set_x(0x03);
+        self.checkcode();
+        if !self.flags.z {
+            self.set_a(0x1d);
+            self.set_x(0x03);
+            self.checkcode();
+            if !self.flags.z {
+                self.set_a(0x1b);
+                self.set_x(0x03);
+                self.checkcode();
+                if !self.flags.z {
+                    self.set_a(0x1e);
+                    self.set_x(0x03);
+                    self.checkcode();
+                    if !self.flags.z {
+                        self.set_a(0x1f);
+                        self.set_x(0x03);
+                        self.checkcode();
+                        if self.flags.n {
+                            return;
+                        }
+                        self.set_a(0x0e);
+                        self.mem[sym::NextLevel] = self.reg.a;
+                        self.shortentime();
+                        return;
+                    }
+                    self.set_a(0x01);
+                    self.flags.c = true;
+                    let _r = (self.reg.a as u16) + (!self.mem[sym::OppStrength]) as u16 + (self.flags.c as u16);
+                    self.flags.c = (_r >> 8) != 0;
+                    self.set_a(_r as u8);
+                    self.mem[sym::ChgOppStr] = self.reg.a;
+                    return;
+                }
+                self.set_a(0x00);
+                self.flags.c = true;
+                let _r = (self.reg.a as u16) + (!self.mem[sym::OppStrength]) as u16 + (self.flags.c as u16);
+                self.flags.c = (_r >> 8) != 0;
+                self.set_a(_r as u8);
+                self.mem[sym::ChgOppStr] = self.reg.a;
+                return;
+            }
+            self.rechargemeter();
+            return;
+        }
+        self.boostmeter();
+        self.set_a(self.mem[sym::MaxKidStr]);
+        self.mem[sym::origstrength] = self.reg.a;
         return;
     }
 
@@ -864,6 +925,10 @@ impl Cpu {
     fn ADDSOUND(&mut self) {
         self.local.insert(("]temp1", 0), self.reg.x);
         self.set_x(self.mem[sym::soundtable]);
+        let _o: u8 = 0x20;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x < 0x20 {
             self.set_x(self.reg.x.wrapping_add(1));
             self.mem[(sym::soundtable + self.reg.x as usize) & 0xffff] = self.reg.a;
@@ -884,9 +949,17 @@ impl Cpu {
                     if (self.reg.a as i8) >= 0 {
                         break 'b6;
                     } else {
+                        let _o: u8 = 0x9b;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                         if self.reg.a == 0x9b {
                             break 'b6;
                         } else {
+                            let _o: u8 = 0x13;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                             if self.reg.a == 0x13 {
                                 break 'b6;
                             }
@@ -914,7 +987,7 @@ impl Cpu {
                     pc = 1;
                 }
                 1 => {
-                    self._3asub();
+                    self.LISTTORCHES_3asub();
                     self.set_x(self.mem[0x00f0]);
                     let _o: u8 = 0x08;
                     self.flags.c = self.reg.x >= _o;
@@ -942,7 +1015,7 @@ impl Cpu {
                     self.set_a(0xff);
                     self.mem[(sym::torchx + self.reg.x as usize) & 0xffff] = self.reg.a;
                     self.mem[sym::torchcount] = self.reg.a;
-                    pc = 9;
+                    pc = 5;
                 }
                 5 => {
                     return;
@@ -955,7 +1028,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x13 {
-                        pc = 9;
+                        pc = 5;
                     } else {
                         pc = 7;
                     }
@@ -989,7 +1062,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a >= 0x0a {
-                        pc = 9;
+                        pc = 5;
                     } else {
                         pc = 8;
                     }
@@ -1062,7 +1135,7 @@ impl Cpu {
         self.smc.sm1 = self.reg.a;
         self.set_a(0x04);
         self.smc.sm2 = self.reg.a;
-        self._3asub();
+        self.GETMINLEFT_3asub();
         self.mem[sym::MinLeft] = self.reg.y;
         let _o: u8 = 0x02;
         self.flags.c = self.reg.y >= _o;
@@ -1077,7 +1150,7 @@ impl Cpu {
         self.smc.sm1 = self.reg.a;
         self.set_a(0x00);
         self.smc.sm2 = self.reg.a;
-        self._3asub();
+        self.GETMINLEFT_3asub();
         self.mem[sym::SecLeft] = self.reg.y;
         return;
     }
@@ -1105,6 +1178,10 @@ impl Cpu {
             self.mem[sym::FrameCount + 1] = self.reg.a;
         }
         self.set_y(self.mem[sym::NextTimeMsg]);
+        let _o: u8 = 0x24;
+        self.flags.c = self.reg.y >= _o;
+        self.flags.z = self.reg.y == _o;
+        self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
         if self.reg.y >= 0x24 {
             return;
         }
@@ -1141,6 +1218,10 @@ impl Cpu {
 
     fn SHORTENTIME(&mut self) {
         self.set_y(self.mem[sym::NextTimeMsg]);
+        let _o: u8 = 0x14;
+        self.flags.c = self.reg.y >= _o;
+        self.flags.z = self.reg.y == _o;
+        self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
         if self.reg.y >= 0x14 {
             return;
         }
@@ -1165,64 +1246,55 @@ impl Cpu {
         return;
     }
 
-    fn TempDevel(&mut self) {
-        return;
-    }
-
-    fn checkcodes(&mut self) {
-        self.set_a(0x1c);
-        self.set_x(0x03);
-        self.checkcode();
-        if !self.flags.z {
-            self.set_a(0x1d);
-            self.set_x(0x03);
-            self.checkcode();
-            if !self.flags.z {
-                self.set_a(0x1b);
-                self.set_x(0x03);
-                self.checkcode();
-                if !self.flags.z {
-                    self.set_a(0x1e);
-                    self.set_x(0x03);
-                    self.checkcode();
-                    if !self.flags.z {
-                        self.set_a(0x1f);
-                        self.set_x(0x03);
-                        self.checkcode();
-                        if self.flags.n {
-                            return;
-                        }
-                        self.set_a(0x0e);
-                        self.mem[sym::NextLevel] = self.reg.a;
-                        self.shortentime();
-                        return;
-                    }
-                    self.set_a(0x01);
-                    self.flags.c = true;
-                    let _r = (self.reg.a as u16) + (!self.mem[sym::OppStrength]) as u16 + (self.flags.c as u16);
-                    self.flags.c = (_r >> 8) != 0;
-                    self.set_a(_r as u8);
-                    self.mem[sym::ChgOppStr] = self.reg.a;
-                    return;
-                }
-                self.set_a(0x00);
-                self.flags.c = true;
-                let _r = (self.reg.a as u16) + (!self.mem[sym::OppStrength]) as u16 + (self.flags.c as u16);
-                self.flags.c = (_r >> 8) != 0;
-                self.set_a(_r as u8);
-                self.mem[sym::ChgOppStr] = self.reg.a;
-                return;
-            }
-            self.rechargemeter();
+    fn LISTTORCHES_3asub(&mut self) {
+        self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+        self.set_a(self.reg.a & 0x1f);
+        let _o: u8 = 0x13;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x13 {
             return;
         }
-        self.boostmeter();
-        self.set_a(self.mem[sym::MaxKidStr]);
-        self.mem[sym::origstrength] = self.reg.a;
+        self.mem[sym::BOTCUT] = self.mem[(sym::fredbuf + 1 + self.reg.y as usize) & 0xffff];
+        self.set_a(self.reg.y);
+        self.stack.push(self.reg.a);
+        self.unindex();
+        let tmp0 = self.reg.a;
+        self.set_a(self.reg.x);
+        self.set_x(self.mem[0x00f0]);
+        self.set_y(self.reg.a);
+        self.mem[(sym::torchy + self.reg.x as usize) & 0xffff] = (self.mem[(sym::BlockBot + 1 + self.reg.y as usize) & 0xffff]).wrapping_sub(0x03);
+        self.mem[(sym::torchclip + self.reg.x as usize) & 0xffff] = self.mem[sym::BOTCUT];
+        self.reg.a = tmp0;
+        self.flags.c = false;
+        let _r = (self.reg.a as u16) + (0x01) as u16 + (self.flags.c as u16);
+        self.flags.c = (_r >> 8) != 0;
+        self.set_a(_r as u8);
+        let _o: u8 = 0x0a;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a >= 0x0a {
+            return;
+        }
+        self.flags.c = (self.reg.a >> 7) != 0;
+        self.set_a(self.reg.a.wrapping_shl(1));
+        self.flags.c = (self.reg.a >> 7) != 0;
+        self.set_a(self.reg.a.wrapping_shl(1));
+        self.mem[(sym::torchx + self.reg.x as usize) & 0xffff] = self.reg.a;
+        let _v = self.stack.pop().expect("pla on empty stack");
+        self.set_a(_v);
+        self.set_y(self.reg.a);
+        self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+        self.mem[(sym::torchstate + self.reg.x as usize) & 0xffff] = self.reg.a;
+        let _v = self.mem[0x00f0].wrapping_add(1);
+        self.mem[0x00f0] = _v;
+        self.set_nz(_v);
         return;
     }
 
-    fn _3asub(&mut self) {
+    fn GETMINLEFT_3asub(&mut self) {
         let mut pc: u32 = 0;
         loop {
             match pc {
@@ -1282,9 +1354,10 @@ impl Cpu {
                     self.flags.d = true;
                     self.set_a(self.reg.y);
                     self.flags.c = true;
-                    let _r = (self.reg.a as u16) + (!0x01_u8) as u16 + (self.flags.c as u16);
-                    self.flags.c = (_r >> 8) != 0;
-                    self.set_a(_r as u8);
+                    let _low = (self.reg.a & 0x0f) as i16 - (0x01_u8 & 0x0f) as i16 - (!self.flags.c) as i16;
+                    let _r = self.reg.a as i16 - 0x01_u8 as i16 - (!self.flags.c) as i16;
+                    self.flags.c = _r >= 0;
+                    self.set_a((_r - if _low < 0 { 6 } else { 0 } - if _r < 0 { 0x60 } else { 0 }) as u8);
                     self.flags.d = false;
                     self.set_y(self.reg.a);
                     if (self.reg.y as i8) >= 0 {

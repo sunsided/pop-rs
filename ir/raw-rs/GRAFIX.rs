@@ -110,6 +110,7 @@ mod sym {
     pub const RWBANK2: usize = 0xc083;
     pub const TABLE: usize = 0x0007;
     pub const TOPCUT: usize = 0x000f;
+    pub const USEROM: usize = 0xc082;
     pub const VBLvect: usize = 0x0199;
     pub const XCO: usize = 0x0001;
     pub const YCO: usize = 0x0002;
@@ -194,9 +195,17 @@ impl Cpu {
     fn ADDBACK(&mut self) {
         self.set_x(self.mem[sym::bgX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0xc8;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x < 0xc8 {
             self.mem[(sym::bgX + self.reg.x as usize) & 0xffff] = self.mem[sym::XCO];
             self.set_a(self.mem[sym::YCO]);
+            let _o: u8 = 0xc0;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a < 0xc0 {
                 self.mem[(sym::bgY + self.reg.x as usize) & 0xffff] = self.reg.a;
                 self.mem[(sym::bgIMG + self.reg.x as usize) & 0xffff] = self.mem[sym::IMAGE];
@@ -211,11 +220,19 @@ impl Cpu {
     fn ADDFORE(&mut self) {
         self.set_x(self.mem[sym::fgX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x64;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x64 {
             return;
         }
         self.mem[(sym::fgX + self.reg.x as usize) & 0xffff] = self.mem[sym::XCO];
         self.set_a(self.mem[sym::YCO]);
+        let _o: u8 = 0xc0;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0xc0 {
             return;
         }
@@ -230,6 +247,10 @@ impl Cpu {
     fn ADDMSG(&mut self) {
         self.set_x(self.mem[sym::msgX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x20;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x20 {
             return;
         }
@@ -246,6 +267,10 @@ impl Cpu {
     fn ADDWIPE(&mut self) {
         self.set_x(self.mem[sym::wipeX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x14;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x14 {
             return;
         }
@@ -267,6 +292,10 @@ impl Cpu {
     fn ADDMID(&mut self) {
         self.set_x(self.mem[sym::midX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x2e;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x2e {
             return;
         }
@@ -317,6 +346,10 @@ impl Cpu {
     fn ADDMIDEZO(&mut self) {
         self.set_x(self.mem[sym::midX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x2e;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x2e {
             return;
         }
@@ -353,6 +386,10 @@ impl Cpu {
         let _r = (self.reg.a as u16) + (0x01) as u16 + (self.flags.c as u16);
         self.flags.c = (_r >> 8) != 0;
         self.set_a(_r as u8);
+        let _o: u8 = 0x2e;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x2e {
             return;
         }
@@ -1090,6 +1127,10 @@ impl Cpu {
         return;
     }
 
+    fn BUTTONS(&mut self) {
+        return;
+    }
+
     fn cvtpdl(&mut self) {
         'b5: {
             self.set_a(self.mem[(sym::joyX + self.reg.x as usize) & 0xffff]);
@@ -1160,7 +1201,7 @@ impl Cpu {
                     self.set_a(self.mem[0xc064]);
                     self.set_a(self.reg.a | self.mem[0xc065]);
                     if (self.reg.a as i8) >= 0 {
-                        pc = 12;
+                        pc = 7;
                     } else {
                         pc = 6;
                     }
@@ -2116,6 +2157,45 @@ impl Cpu {
         self.mem[0xc079] = self.reg.a;
         self.mem[0xc05b] = self.reg.a;
         self.mem[0xc078] = self.reg.a;
+        return;
+    }
+
+    fn CHECKIIGS(&mut self) {
+        let _o: u8 = self.mem[sym::USEROM];
+        self.flags.z = (self.reg.a & _o) == 0;
+        self.flags.n = (_o >> 7) != 0;
+        let _o: u8 = self.mem[sym::USEROM];
+        self.flags.z = (self.reg.a & _o) == 0;
+        self.flags.n = (_o >> 7) != 0;
+        self.set_a(self.mem[0xfbb3]);
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        loop {
+            if self.flags.z {
+                break;
+            }
+        }
+        self.flags.c = true;
+        self._24FE1F();
+        if self.flags.c {
+            self.set_a(0x00);
+        } else {
+            self.set_a(0x01);
+            if self.reg.a != 0x00 {
+            } else {
+                self.set_a(0x00);
+            }
+        }
+        self.mem[sym::IIGS] = self.reg.a;
+        self.InitVBLANK();
+        let _o: u8 = self.mem[sym::RWBANK2];
+        self.flags.z = (self.reg.a & _o) == 0;
+        self.flags.n = (_o >> 7) != 0;
+        let _o: u8 = self.mem[sym::RWBANK2];
+        self.flags.z = (self.reg.a & _o) == 0;
+        self.flags.n = (_o >> 7) != 0;
         return;
     }
 

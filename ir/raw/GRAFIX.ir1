@@ -774,6 +774,10 @@ fn BREAD {
   goto :2                ; GRAFIX.S:1136
 }
 
+fn BUTTONS {
+  return                           ; GRAFIX.S:1169
+}
+
 fn cvtpdl {
   a = *(joyX@0x003b + x)   ; GRAFIX.S:1179
   cmp a, *(jthres1x@0x0206 + x)   ; GRAFIX.S:1180
@@ -850,7 +854,7 @@ SETCENTER:
 :nojoy:
   a = #0x00                  ; GRAFIX.S:1268
   *joyon@0x020d = a            ; GRAFIX.S:1269
-]rts:
+]rts_2:
   return                           ; GRAFIX.S:1270
 }
 
@@ -1531,6 +1535,36 @@ fn InitVBLANK {
   *$c078@0xc078 = a            ; GRAFIX.S:2000
 ]rts:
   return                           ; GRAFIX.S:2002
+}
+
+fn CHECKIIGS {
+  bit *USEROM@0xc082                ; GRAFIX.S:2019
+  bit *USEROM@0xc082                ; GRAFIX.S:2020
+  a = *$FBB3@0xfbb3        ; GRAFIX.S:2022
+  cmp a, #0x06              ; GRAFIX.S:2023
+:__self2024:
+  if ne goto :__self2024       ; GRAFIX.S:2024
+  c = 1                            ; GRAFIX.S:2025
+  call $FE1F                  ; GRAFIX.S:2026
+  if cs goto :notGS       ; GRAFIX.S:2027
+  a = #0x01                  ; GRAFIX.S:2029
+  if ne goto :set       ; GRAFIX.S:2030
+:notGS:
+  a = #0x00                  ; GRAFIX.S:2032
+:set:
+  *IIGS@0x0211 = a            ; GRAFIX.S:2033
+  call InitVBLANK                  ; GRAFIX.S:2035
+  bit *RWBANK2@0xc083                ; GRAFIX.S:2037
+  bit *RWBANK2@0xc083                ; GRAFIX.S:2038
+]rts:
+  return                           ; GRAFIX.S:2039
+FASTSPEED:
+  a = *IIGS@0x0211        ; GRAFIX.S:2048
+  if eq goto ]rts       ; GRAFIX.S:2049
+  a = #0x80                  ; GRAFIX.S:2051
+  *$C036@0xc036 |= a                 ; GRAFIX.S:2052
+]rts_2:
+  return                           ; GRAFIX.S:2053
 }
 
 fn FASTSPEED {

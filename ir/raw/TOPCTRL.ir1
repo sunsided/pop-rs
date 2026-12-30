@@ -44,6 +44,62 @@ fn StartGame {
   tail_call initgame                ; TOPCTRL.S:163
 }
 
+fn ResumeGame {
+  call flipdisk                  ; TOPCTRL.S:175
+  a = #POPside2                  ; TOPCTRL.S:176
+  *BBundID@0x03f5 = a            ; TOPCTRL.S:177
+:cont:
+  call loadgame                  ; TOPCTRL.S:179
+  a = *SavLevel@0xb6f0        ; TOPCTRL.S:181
+  if pl goto :ok       ; TOPCTRL.S:182
+  call flipdisk                  ; TOPCTRL.S:186
+  a = #POPside1                  ; TOPCTRL.S:187
+  *BBundID@0x03f5 = a            ; TOPCTRL.S:188
+  a = #0x01                  ; TOPCTRL.S:190
+  *level@0x03f4 = a            ; TOPCTRL.S:191
+  *NextLevel@0x031c = a            ; TOPCTRL.S:192
+  tail_call RESTART                ; TOPCTRL.S:193
+:ok:
+  a = *SavStrength@0xb6f1        ; TOPCTRL.S:197
+  *origstrength@0x00e1 = a            ; TOPCTRL.S:198
+  a = *SavTimer+1@0xb6f4        ; TOPCTRL.S:200
+  *FrameCount+1@0x0307 = a            ; TOPCTRL.S:201
+  a = *SavTimer@0xb6f3        ; TOPCTRL.S:202
+  *FrameCount@0x0306 = a            ; TOPCTRL.S:203
+  a = *SavNextMsg@0xb6f6        ; TOPCTRL.S:205
+  *NextTimeMsg@0x0301 = a            ; TOPCTRL.S:206
+  a = #0x01                  ; TOPCTRL.S:210
+  *timerequest@0x031f = a            ; TOPCTRL.S:211
+  a = #0x80                  ; TOPCTRL.S:212
+  *yellowflag@0x007c = a            ; TOPCTRL.S:213
+  a = *SavLevel@0xb6f0        ; TOPCTRL.S:214
+  *level@0x03f4 = a            ; TOPCTRL.S:215
+  *NextLevel@0x031c = a            ; TOPCTRL.S:216
+  tail_call RESTART                ; TOPCTRL.S:217
+initgame:
+  a = #0x00                  ; TOPCTRL.S:227
+  *blackflag@0x0022 = a            ; TOPCTRL.S:228
+  *redrawflg@0x0097 = a            ; TOPCTRL.S:229
+  *inmenu@0x0200 = a            ; TOPCTRL.S:230
+  *inbuilder@0x0201 = a            ; TOPCTRL.S:231
+  *recheck0@0x03f8 = a            ; TOPCTRL.S:232
+  *SINGSTEP@0x0021 = a            ; TOPCTRL.S:233
+  *ManCtrl@0x00de = a            ; TOPCTRL.S:234
+  *vibes@0x0318 = a            ; TOPCTRL.S:235
+  *invert@0x009f = a            ; TOPCTRL.S:236
+  *milestone@0x0212 = a            ; TOPCTRL.S:237
+  *timerequest@0x031f = a            ; TOPCTRL.S:238
+  *FrameCount@0x0306 = a            ; TOPCTRL.S:239
+  *FrameCount+1@0x0307 = a            ; TOPCTRL.S:240
+  *NextTimeMsg@0x0301 = a            ; TOPCTRL.S:241
+  a = #0xff                  ; TOPCTRL.S:243
+  *MinLeft@0x0300 = a            ; TOPCTRL.S:244
+  *SecLeft@0x0302 = a            ; TOPCTRL.S:245
+  a = #0x01                  ; TOPCTRL.S:247
+  *SPEED@0x030c = a            ; TOPCTRL.S:248
+  return                           ; TOPCTRL.S:249
+}
+
 fn initgame {
   a = #0x00                  ; TOPCTRL.S:227
   *blackflag@0x0022 = a            ; TOPCTRL.S:228
@@ -254,7 +310,7 @@ NextFrame:
   call DoShad                  ; TOPCTRL.S:514
   call checkstrike                  ; TOPCTRL.S:516
   call checkstab                  ; TOPCTRL.S:517
-:1:
+:1_2:
   call addsfx                  ; TOPCTRL.S:519
   call chgmeters                  ; TOPCTRL.S:521
   call cutcheck                  ; TOPCTRL.S:523
@@ -264,7 +320,7 @@ NextFrame:
   if ne goto :no0       ; TOPCTRL.S:535
   a = *KidScrn@0x005b        ; TOPCTRL.S:536
   cmp a, #0x18              ; TOPCTRL.S:537
-  if ne goto :cont       ; TOPCTRL.S:538
+  if ne goto :cont_2       ; TOPCTRL.S:538
   tail_call GOATTRACT                ; TOPCTRL.S:539
 :no0:
   a = *level@0x03f4        ; TOPCTRL.S:546
@@ -272,25 +328,25 @@ NextFrame:
   if ne goto :no6       ; TOPCTRL.S:548
   a = *KidScrn@0x005b        ; TOPCTRL.S:549
   cmp a, #0x01              ; TOPCTRL.S:550
-  if ne goto :cont       ; TOPCTRL.S:551
+  if ne goto :cont_2       ; TOPCTRL.S:551
   a = *KidY@0x0052        ; TOPCTRL.S:552
   cmp a, #0x14              ; TOPCTRL.S:553
-  if cs goto :cont       ; TOPCTRL.S:554
+  if cs goto :cont_2       ; TOPCTRL.S:554
   a = #0xff                  ; TOPCTRL.S:555
   *KidY@0x0052 = a            ; TOPCTRL.S:556
   *NextLevel@0x031c += 1                         ; TOPCTRL.S:557
-  goto :cont                ; TOPCTRL.S:558
+  goto :cont_2                ; TOPCTRL.S:558
 :no6:
   cmp a, #0x0c              ; TOPCTRL.S:562
-  if ne goto :cont       ; TOPCTRL.S:563
+  if ne goto :cont_2       ; TOPCTRL.S:563
   a = *KidScrn@0x005b        ; TOPCTRL.S:564
   cmp a, #0x17              ; TOPCTRL.S:565
-  if ne goto :cont       ; TOPCTRL.S:566
+  if ne goto :cont_2       ; TOPCTRL.S:566
   *NextLevel@0x031c += 1                         ; TOPCTRL.S:567
   a = #0x01                  ; TOPCTRL.S:568
   *skipmessage@0x0218 = a            ; TOPCTRL.S:569
   tail_call LoadNext1                ; TOPCTRL.S:570
-:cont:
+:cont_2:
   a = *level@0x03f4        ; TOPCTRL.S:576
   cmp a, #0x0e              ; TOPCTRL.S:577
   if cs goto :stopped       ; TOPCTRL.S:578
@@ -391,7 +447,7 @@ NextFrame:
   call DoShad                  ; TOPCTRL.S:514
   call checkstrike                  ; TOPCTRL.S:516
   call checkstab                  ; TOPCTRL.S:517
-:1:
+:1_2:
   call addsfx                  ; TOPCTRL.S:519
   call chgmeters                  ; TOPCTRL.S:521
   call cutcheck                  ; TOPCTRL.S:523
@@ -401,7 +457,7 @@ NextFrame:
   if ne goto :no0       ; TOPCTRL.S:535
   a = *KidScrn@0x005b        ; TOPCTRL.S:536
   cmp a, #0x18              ; TOPCTRL.S:537
-  if ne goto :cont       ; TOPCTRL.S:538
+  if ne goto :cont_2       ; TOPCTRL.S:538
   tail_call GOATTRACT                ; TOPCTRL.S:539
 :no0:
   a = *level@0x03f4        ; TOPCTRL.S:546
@@ -409,25 +465,25 @@ NextFrame:
   if ne goto :no6       ; TOPCTRL.S:548
   a = *KidScrn@0x005b        ; TOPCTRL.S:549
   cmp a, #0x01              ; TOPCTRL.S:550
-  if ne goto :cont       ; TOPCTRL.S:551
+  if ne goto :cont_2       ; TOPCTRL.S:551
   a = *KidY@0x0052        ; TOPCTRL.S:552
   cmp a, #0x14              ; TOPCTRL.S:553
-  if cs goto :cont       ; TOPCTRL.S:554
+  if cs goto :cont_2       ; TOPCTRL.S:554
   a = #0xff                  ; TOPCTRL.S:555
   *KidY@0x0052 = a            ; TOPCTRL.S:556
   *NextLevel@0x031c += 1                         ; TOPCTRL.S:557
-  goto :cont                ; TOPCTRL.S:558
+  goto :cont_2                ; TOPCTRL.S:558
 :no6:
   cmp a, #0x0c              ; TOPCTRL.S:562
-  if ne goto :cont       ; TOPCTRL.S:563
+  if ne goto :cont_2       ; TOPCTRL.S:563
   a = *KidScrn@0x005b        ; TOPCTRL.S:564
   cmp a, #0x17              ; TOPCTRL.S:565
-  if ne goto :cont       ; TOPCTRL.S:566
+  if ne goto :cont_2       ; TOPCTRL.S:566
   *NextLevel@0x031c += 1                         ; TOPCTRL.S:567
   a = #0x01                  ; TOPCTRL.S:568
   *skipmessage@0x0218 = a            ; TOPCTRL.S:569
   tail_call LoadNext1                ; TOPCTRL.S:570
-:cont:
+:cont_2:
   a = *level@0x03f4        ; TOPCTRL.S:576
   cmp a, #0x0e              ; TOPCTRL.S:577
   if cs goto :stopped       ; TOPCTRL.S:578
@@ -896,18 +952,18 @@ deathsong:
   cmp a, #0x01              ; TOPCTRL.S:1202
   if eq goto :shad       ; TOPCTRL.S:1203
   a = *heroic@0x00d3        ; TOPCTRL.S:1204
-  if ne goto :1       ; TOPCTRL.S:1205
+  if ne goto :1_2       ; TOPCTRL.S:1205
   a = #s_Accid                  ; TOPCTRL.S:1206
   if ne goto :2       ; TOPCTRL.S:1207
 :shad:
   a = #s_Shadow                  ; TOPCTRL.S:1208
   if ne goto :2       ; TOPCTRL.S:1209
-:1:
+:1_2:
   a = #s_Heroic                  ; TOPCTRL.S:1210
 :2:
   x = #0xff                  ; TOPCTRL.S:1211
   tail_call cuesong                ; TOPCTRL.S:1212
-]rts:
+]rts_2:
   return                           ; TOPCTRL.S:1213
 }
 
@@ -947,6 +1003,18 @@ fn kill0 {
   *CharPosn@0x0040 = a            ; TOPCTRL.S:1233
 ]rts:
   return                           ; TOPCTRL.S:1234
+}
+
+fn GOATTRACT {
+  a = *BBundID@0x03f5        ; TOPCTRL.S:1245
+  cmp a, #POPside1              ; TOPCTRL.S:1246
+  if eq goto :ok       ; TOPCTRL.S:1247
+:flip:
+  call flipdisk                  ; TOPCTRL.S:1257
+  a = #POPside1                  ; TOPCTRL.S:1261
+  *BBundID@0x03f5 = a            ; TOPCTRL.S:1262
+:ok:
+  tail_call attractmode                ; TOPCTRL.S:1264
 }
 
 fn shakeloose {
@@ -1037,6 +1105,74 @@ fn entrance {
   return                           ; TOPCTRL.S:1378
 }
 
+fn songcues {
+  x = *SongCue@0x0319        ; TOPCTRL.S:1393
+  if eq goto ]rts       ; TOPCTRL.S:1394
+  a = *level@0x03f4        ; TOPCTRL.S:1395
+  if eq goto ]rts       ; TOPCTRL.S:1396
+  a = *SongCount@0x0308        ; TOPCTRL.S:1398
+  if ne goto :cont       ; TOPCTRL.S:1399
+  a = #0x00                  ; TOPCTRL.S:1400
+  *SongCue@0x0319 = a            ; TOPCTRL.S:1401
+]rts:
+  return                           ; TOPCTRL.S:1402
+:cont:
+  *SongCount@0x0308 -= 1                         ; TOPCTRL.S:1403
+  a = *KidPosn@0x0050        ; TOPCTRL.S:1405
+  if ne goto :1       ; TOPCTRL.S:1406
+  a = *NextLevel@0x031c        ; TOPCTRL.S:1407
+  cmp a, *level@0x03f4    ; TOPCTRL.S:1408
+  if eq goto ]rts       ; TOPCTRL.S:1409
+:1:
+  a = *KidPosn@0x0050        ; TOPCTRL.S:1411
+  call static?                  ; TOPCTRL.S:1412
+  if ne goto ]rts       ; TOPCTRL.S:1413
+  a = *ShadFace@0x0063        ; TOPCTRL.S:1415
+  cmp a, #0x56              ; TOPCTRL.S:1416
+  if eq goto :ok       ; TOPCTRL.S:1417
+  a = *ShadScrn@0x006b        ; TOPCTRL.S:1418
+  cmp a, *VisScrn@0x00cb    ; TOPCTRL.S:1419
+  if ne goto :ok       ; TOPCTRL.S:1420
+  a = *ShadPosn@0x0060        ; TOPCTRL.S:1421
+  call static?                  ; TOPCTRL.S:1422
+  if ne goto ]rts       ; TOPCTRL.S:1423
+:ok:
+  a = *trobcount@0xb6e0        ; TOPCTRL.S:1425
+  if ne goto ]rts       ; TOPCTRL.S:1426
+  a = *nummob@0x030d        ; TOPCTRL.S:1428
+  if ne goto ]rts       ; TOPCTRL.S:1429
+  a = *lightning@0x0088        ; TOPCTRL.S:1430
+  if ne goto ]rts       ; TOPCTRL.S:1431
+  a = *mergetimer@0x00df        ; TOPCTRL.S:1432
+  if mi goto :ok2       ; TOPCTRL.S:1433
+  if ne goto ]rts       ; TOPCTRL.S:1434
+  a = *ChgKidStr@0x00cf        ; TOPCTRL.S:1435
+  a = a | *ChgOppStr@0x00d2              ; TOPCTRL.S:1436
+  if ne goto ]rts       ; TOPCTRL.S:1437
+:ok2:
+  a = *PAGE@0x0000        ; TOPCTRL.S:1442
+  a = a ^ #0x20              ; TOPCTRL.S:1443
+  *PAGE@0x0000 = a            ; TOPCTRL.S:1444
+  call listtorches                  ; TOPCTRL.S:1446
+  a = *SongCue@0x0319        ; TOPCTRL.S:1450
+  call minit                  ; TOPCTRL.S:1451
+  *$c010@0xc010 = a            ; TOPCTRL.S:1453
+:loop:
+  call burn                  ; TOPCTRL.S:1455
+  call musickeys                  ; TOPCTRL.S:1456
+  call mplay                  ; TOPCTRL.S:1458
+  cmp a, #0x00              ; TOPCTRL.S:1459
+  if ne goto :loop       ; TOPCTRL.S:1460
+:done:
+  a = #0x00                  ; TOPCTRL.S:1462
+  *SongCue@0x0319 = a            ; TOPCTRL.S:1463
+:rtn:
+  a = *PAGE@0x0000        ; TOPCTRL.S:1465
+  a = a ^ #0x20              ; TOPCTRL.S:1466
+  *PAGE@0x0000 = a            ; TOPCTRL.S:1467
+  tail_call clearjoy                ; TOPCTRL.S:1469
+}
+
 fn addsfx {
   a = #0xa7                  ; TOPCTRL.S:1477
   cmp a, *KidPosn@0x0050    ; TOPCTRL.S:1478
@@ -1092,6 +1228,42 @@ fn dispmsg {
   tail_call timeleftmsg                ; TOPCTRL.S:1539
 ]rts:
   return                           ; TOPCTRL.S:1487
+}
+
+fn flipdisk {
+  a = #0x01                  ; TOPCTRL.S:1548
+  *purpleflag@0x00da = a            ; TOPCTRL.S:1549
+  return                           ; TOPCTRL.S:1550
+  a = *redherring@0x023b        ; TOPCTRL.S:1559
+  a = a ^ *redherring2@0x03f6              ; TOPCTRL.S:1560
+  cmp a, #POPside1              ; TOPCTRL.S:1561
+  if eq goto :1       ; TOPCTRL.S:1562
+  a = #POPside1                  ; TOPCTRL.S:1563
+  *BBundID@0x03f5 = a            ; TOPCTRL.S:1564
+  tail_call attractmode                ; TOPCTRL.S:1565
+:1:
+  a = #" "                  ; TOPCTRL.S:1569
+  call lrcls                  ; TOPCTRL.S:1570
+  call zerolsts                  ; TOPCTRL.S:1572
+  call zeropeels                  ; TOPCTRL.S:1573
+  a = #0x01                  ; TOPCTRL.S:1574
+  *genCLS@0xac00 = a            ; TOPCTRL.S:1575
+  call flipdiskmsg                  ; TOPCTRL.S:1577
+  call drawall                  ; TOPCTRL.S:1579
+  call vblank                  ; TOPCTRL.S:1581
+  call PageFlip                  ; TOPCTRL.S:1582
+  a = *$c010@0xc010        ; TOPCTRL.S:1584
+:loop:
+  a = *$c061@0xc061        ; TOPCTRL.S:1586
+  a = a | *$c062@0xc062              ; TOPCTRL.S:1587
+  a = a | *$c000@0xc000              ; TOPCTRL.S:1588
+  if pl goto :loop       ; TOPCTRL.S:1589
+showtext:
+  call vblank                  ; TOPCTRL.S:1595
+  a = *PAGE2off@0xc054        ; TOPCTRL.S:1596
+  a = *TEXTon@0xc051        ; TOPCTRL.S:1597
+]rts:
+  return                           ; TOPCTRL.S:1598
 }
 
 fn showtext {
@@ -1213,176 +1385,15 @@ fn yellowcheck {
   return                           ; TOPCTRL.S:1700
 }
 
-fn ResumeGame {
-  call flipdisk                  ; TOPCTRL.S:175
-  a = #POPside2                  ; TOPCTRL.S:176
-  *BBundID@0x03f5 = a            ; TOPCTRL.S:177
-:cont:
-  call loadgame                  ; TOPCTRL.S:179
-  a = *SavLevel@0xb6f0        ; TOPCTRL.S:181
-  if pl goto :ok       ; TOPCTRL.S:182
-  call flipdisk                  ; TOPCTRL.S:186
-  a = #POPside1                  ; TOPCTRL.S:187
-  *BBundID@0x03f5 = a            ; TOPCTRL.S:188
-  a = #0x01                  ; TOPCTRL.S:190
-  *level@0x03f4 = a            ; TOPCTRL.S:191
-  *NextLevel@0x031c = a            ; TOPCTRL.S:192
-  tail_call RESTART                ; TOPCTRL.S:193
-:ok:
-  a = *SavStrength@0xb6f1        ; TOPCTRL.S:197
-  *origstrength@0x00e1 = a            ; TOPCTRL.S:198
-  a = *SavTimer+1@0xb6f4        ; TOPCTRL.S:200
-  *FrameCount+1@0x0307 = a            ; TOPCTRL.S:201
-  a = *SavTimer@0xb6f3        ; TOPCTRL.S:202
-  *FrameCount@0x0306 = a            ; TOPCTRL.S:203
-  a = *SavNextMsg@0xb6f6        ; TOPCTRL.S:205
-  *NextTimeMsg@0x0301 = a            ; TOPCTRL.S:206
-  a = #0x01                  ; TOPCTRL.S:210
-  *timerequest@0x031f = a            ; TOPCTRL.S:211
-  a = #0x80                  ; TOPCTRL.S:212
-  *yellowflag@0x007c = a            ; TOPCTRL.S:213
-  a = *SavLevel@0xb6f0        ; TOPCTRL.S:214
-  *level@0x03f4 = a            ; TOPCTRL.S:215
-  *NextLevel@0x031c = a            ; TOPCTRL.S:216
-  tail_call RESTART                ; TOPCTRL.S:217
-initgame:
-  a = #0x00                  ; TOPCTRL.S:227
-  *blackflag@0x0022 = a            ; TOPCTRL.S:228
-  *redrawflg@0x0097 = a            ; TOPCTRL.S:229
-  *inmenu@0x0200 = a            ; TOPCTRL.S:230
-  *inbuilder@0x0201 = a            ; TOPCTRL.S:231
-  *recheck0@0x03f8 = a            ; TOPCTRL.S:232
-  *SINGSTEP@0x0021 = a            ; TOPCTRL.S:233
-  *ManCtrl@0x00de = a            ; TOPCTRL.S:234
-  *vibes@0x0318 = a            ; TOPCTRL.S:235
-  *invert@0x009f = a            ; TOPCTRL.S:236
-  *milestone@0x0212 = a            ; TOPCTRL.S:237
-  *timerequest@0x031f = a            ; TOPCTRL.S:238
-  *FrameCount@0x0306 = a            ; TOPCTRL.S:239
-  *FrameCount+1@0x0307 = a            ; TOPCTRL.S:240
-  *NextTimeMsg@0x0301 = a            ; TOPCTRL.S:241
-  a = #0xff                  ; TOPCTRL.S:243
-  *MinLeft@0x0300 = a            ; TOPCTRL.S:244
-  *SecLeft@0x0302 = a            ; TOPCTRL.S:245
-  a = #0x01                  ; TOPCTRL.S:247
-  *SPEED@0x030c = a            ; TOPCTRL.S:248
-  return                           ; TOPCTRL.S:249
-}
-
-fn songcues {
-  x = *SongCue@0x0319        ; TOPCTRL.S:1393
-  if eq goto ]rts       ; TOPCTRL.S:1394
-  a = *level@0x03f4        ; TOPCTRL.S:1395
-  if eq goto ]rts       ; TOPCTRL.S:1396
-  a = *SongCount@0x0308        ; TOPCTRL.S:1398
-  if ne goto :cont       ; TOPCTRL.S:1399
-  a = #0x00                  ; TOPCTRL.S:1400
-  *SongCue@0x0319 = a            ; TOPCTRL.S:1401
+fn develpatch {
+  a = *redrawflg@0x0097        ; TOPCTRL.S:1729
+  if eq goto ]rts       ; TOPCTRL.S:1730
+  *redrawflg@0x0097 -= 1                         ; TOPCTRL.S:1731
+  call markmeters                  ; TOPCTRL.S:1733
+  tail_call sure                ; TOPCTRL.S:1734
+  usr $a9,4,$a00,*-org            ; build-time RW18 disk write (no bytes emitted) — TOPCTRL.S:1739
 ]rts:
-  return                           ; TOPCTRL.S:1402
-:cont:
-  *SongCount@0x0308 -= 1                         ; TOPCTRL.S:1403
-  a = *KidPosn@0x0050        ; TOPCTRL.S:1405
-  if ne goto :1       ; TOPCTRL.S:1406
-  a = *NextLevel@0x031c        ; TOPCTRL.S:1407
-  cmp a, *level@0x03f4    ; TOPCTRL.S:1408
-  if eq goto ]rts       ; TOPCTRL.S:1409
-:1:
-  a = *KidPosn@0x0050        ; TOPCTRL.S:1411
-  call static?                  ; TOPCTRL.S:1412
-  if ne goto ]rts       ; TOPCTRL.S:1413
-  a = *ShadFace@0x0063        ; TOPCTRL.S:1415
-  cmp a, #0x56              ; TOPCTRL.S:1416
-  if eq goto :ok       ; TOPCTRL.S:1417
-  a = *ShadScrn@0x006b        ; TOPCTRL.S:1418
-  cmp a, *VisScrn@0x00cb    ; TOPCTRL.S:1419
-  if ne goto :ok       ; TOPCTRL.S:1420
-  a = *ShadPosn@0x0060        ; TOPCTRL.S:1421
-  call static?                  ; TOPCTRL.S:1422
-  if ne goto ]rts       ; TOPCTRL.S:1423
-:ok:
-  a = *trobcount@0xb6e0        ; TOPCTRL.S:1425
-  if ne goto ]rts       ; TOPCTRL.S:1426
-  a = *nummob@0x030d        ; TOPCTRL.S:1428
-  if ne goto ]rts       ; TOPCTRL.S:1429
-  a = *lightning@0x0088        ; TOPCTRL.S:1430
-  if ne goto ]rts       ; TOPCTRL.S:1431
-  a = *mergetimer@0x00df        ; TOPCTRL.S:1432
-  if mi goto :ok2       ; TOPCTRL.S:1433
-  if ne goto ]rts       ; TOPCTRL.S:1434
-  a = *ChgKidStr@0x00cf        ; TOPCTRL.S:1435
-  a = a | *ChgOppStr@0x00d2              ; TOPCTRL.S:1436
-  if ne goto ]rts       ; TOPCTRL.S:1437
-:ok2:
-  a = *PAGE@0x0000        ; TOPCTRL.S:1442
-  a = a ^ #0x20              ; TOPCTRL.S:1443
-  *PAGE@0x0000 = a            ; TOPCTRL.S:1444
-  call listtorches                  ; TOPCTRL.S:1446
-  a = *SongCue@0x0319        ; TOPCTRL.S:1450
-  call minit                  ; TOPCTRL.S:1451
-  *$c010@0xc010 = a            ; TOPCTRL.S:1453
-:loop:
-  call burn                  ; TOPCTRL.S:1455
-  call musickeys                  ; TOPCTRL.S:1456
-  call mplay                  ; TOPCTRL.S:1458
-  cmp a, #0x00              ; TOPCTRL.S:1459
-  if ne goto :loop       ; TOPCTRL.S:1460
-:done:
-  a = #0x00                  ; TOPCTRL.S:1462
-  *SongCue@0x0319 = a            ; TOPCTRL.S:1463
-:rtn:
-  a = *PAGE@0x0000        ; TOPCTRL.S:1465
-  a = a ^ #0x20              ; TOPCTRL.S:1466
-  *PAGE@0x0000 = a            ; TOPCTRL.S:1467
-  tail_call clearjoy                ; TOPCTRL.S:1469
-}
-
-fn flipdisk {
-  a = #0x01                  ; TOPCTRL.S:1548
-  *purpleflag@0x00da = a            ; TOPCTRL.S:1549
-  return                           ; TOPCTRL.S:1550
-  a = *redherring@0x023b        ; TOPCTRL.S:1559
-  a = a ^ *redherring2@0x03f6              ; TOPCTRL.S:1560
-  cmp a, #POPside1              ; TOPCTRL.S:1561
-  if eq goto :1       ; TOPCTRL.S:1562
-  a = #POPside1                  ; TOPCTRL.S:1563
-  *BBundID@0x03f5 = a            ; TOPCTRL.S:1564
-  tail_call attractmode                ; TOPCTRL.S:1565
-:1:
-  a = #" "                  ; TOPCTRL.S:1569
-  call lrcls                  ; TOPCTRL.S:1570
-  call zerolsts                  ; TOPCTRL.S:1572
-  call zeropeels                  ; TOPCTRL.S:1573
-  a = #0x01                  ; TOPCTRL.S:1574
-  *genCLS@0xac00 = a            ; TOPCTRL.S:1575
-  call flipdiskmsg                  ; TOPCTRL.S:1577
-  call drawall                  ; TOPCTRL.S:1579
-  call vblank                  ; TOPCTRL.S:1581
-  call PageFlip                  ; TOPCTRL.S:1582
-  a = *$c010@0xc010        ; TOPCTRL.S:1584
-:loop:
-  a = *$c061@0xc061        ; TOPCTRL.S:1586
-  a = a | *$c062@0xc062              ; TOPCTRL.S:1587
-  a = a | *$c000@0xc000              ; TOPCTRL.S:1588
-  if pl goto :loop       ; TOPCTRL.S:1589
-showtext:
-  call vblank                  ; TOPCTRL.S:1595
-  a = *PAGE2off@0xc054        ; TOPCTRL.S:1596
-  a = *TEXTon@0xc051        ; TOPCTRL.S:1597
-]rts:
-  return                           ; TOPCTRL.S:1598
-}
-
-fn GOATTRACT {
-  a = *BBundID@0x03f5        ; TOPCTRL.S:1245
-  cmp a, #POPside1              ; TOPCTRL.S:1246
-  if eq goto :ok       ; TOPCTRL.S:1247
-:flip:
-  call flipdisk                  ; TOPCTRL.S:1257
-  a = #POPside1                  ; TOPCTRL.S:1261
-  *BBundID@0x03f5 = a            ; TOPCTRL.S:1262
-:ok:
-  tail_call attractmode                ; TOPCTRL.S:1264
+  return                           ; TOPCTRL.S:1700
 }
 
 fn :reflection {
@@ -1456,15 +1467,4 @@ fn :kid {
   tail_call setupsword                ; TOPCTRL.S:793
 ]rts:
   return                           ; TOPCTRL.S:754
-}
-
-fn develpatch {
-  a = *redrawflg@0x0097        ; TOPCTRL.S:1729
-  if eq goto ]rts       ; TOPCTRL.S:1730
-  *redrawflg@0x0097 -= 1                         ; TOPCTRL.S:1731
-  call markmeters                  ; TOPCTRL.S:1733
-  tail_call sure                ; TOPCTRL.S:1734
-  usr $a9,4,$a00,*-org            ; build-time RW18 disk write (no bytes emitted) — TOPCTRL.S:1739
-]rts:
-  return                           ; TOPCTRL.S:1700
 }

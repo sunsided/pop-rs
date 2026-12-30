@@ -35,6 +35,7 @@ pass 2.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -728,6 +729,66 @@ def _lift_instr(
     return Unsupported(mnemonic=mnemonic, operand=line.operand, src=src)
 
 
+def _mark_decimal(routine: Routine) -> None:
+    """Flag the `sbc #imm` atoms that run in decimal mode (`sed` … `cld`).
+
+    shortcut: scans in source order, so it only accepts a straight-line
+    `sbc #imm` bracket — all POP has. Extend it if another shape appears."""
+    decimal = False
+    for i, item in enumerate(routine.body):
+        if isinstance(item, FlagOp) and item.flag == "D":
+            decimal = bool(item.value)
+        elif decimal and isinstance(item, SbcImm):
+            routine.body[i] = replace(item, decimal=True)
+        elif decimal and isinstance(
+            item,
+            (AdcImm, AdcAbs, AdcIndexed, SbcAbs, SbcIndexed, SbcIndirect,
+             Label, Branch, Goto, Call),
+        ):
+            raise NotImplementedError(
+                f"{type(item).__name__} in decimal mode at {item.src.short()}"
+            )
+
+
+def _unique_labels(routine: Routine, globals_at: list[int]) -> None:
+    """Give every local label of `routine` a name of its own.
+
+    A routine that runs on into the next one carries the local labels of
+    both, and everything downstream looks labels up by name. A reference
+    means what Merlin makes of it: `:foo` the one between the same two global
+    labels (`globals_at`: their line numbers, sorted), `]foo` the latest one
+    above it. The first label of a name keeps it."""
+    start = routine.body[0].src.line if routine.body else 0
+    found = {n: [start] for n in routine.all_entry_names() if _is_local_label(n)}
+    for i, item in enumerate(routine.body):
+        if not isinstance(item, Label) or not _is_local_label(item.name):
+            continue
+        lines = found.setdefault(item.name, [])
+        lines.append(item.src.line)
+        if len(lines) > 1:
+            name = f"{item.name}_{len(lines)}"
+            routine.body[i] = replace(item, name=name)
+
+    def resolve(name: str, line: int) -> str:
+        lines = found.get(name, [])
+        if len(lines) < 2:
+            return name
+        if name.startswith(":"):
+            scope = bisect_right(globals_at, line)
+            hits = [d for d in lines if bisect_right(globals_at, d) == scope]
+        else:
+            above = [d for d in lines if d <= line]
+            hits = [max(above)] if above else []
+        n = lines.index(hits[0]) if hits else 0
+        return f"{name}_{n + 1}" if n else name
+
+    for i, item in enumerate(routine.body):
+        if isinstance(item, (Branch, Goto)):
+            name = resolve(item.target, item.src.line)
+            if name != item.target:
+                routine.body[i] = replace(item, target=name)
+
+
 def discover_entries(file_ast: FileAST) -> list[str]:
     """Walk a parsed file and return every label that can plausibly
     serve as a routine entry: a global-style label (no `:` or `]`
@@ -748,14 +809,14 @@ def discover_entries(file_ast: FileAST) -> list[str]:
     """
     out: list[str] = []
     pending: list[str] = []
-    for line in file_ast.lines:
-        if line.is_blank:
+    for i, line in enumerate(file_ast.lines):
+        if line.is_blank or i in file_ast.inactive_lines:
             continue
-        if line.label and line.mnemonic is None:
-            if not _is_local_label(line.label):
+        if line.mnemonic is None or line.mnemonic in _COND_DIRECTIVES:
+            if line.label and not _is_local_label(line.label):
                 pending.append(line.label)
             continue
-        if line.mnemonic is None or line.mnemonic in _NON_CODE_DIRECTIVES:
+        if line.mnemonic in _NON_CODE_DIRECTIVES:
             # Non-code directive (e.g. `db`, `=`); any pending labels
             # belong to data, not code — drop them.
             pending.clear()
@@ -796,6 +857,37 @@ def lift_file(
     lines = file_ast.lines
     # Lines a false `do`/`else`/`fin` condition excludes from this build.
     inactive = file_ast.inactive_lines
+
+    active = [ln for i, ln in enumerate(lines) if ln.label and i not in inactive]
+    global_lines = [ln for ln in active if not _is_local_label(ln.label)]
+    globals_at = [ln.lineno for ln in global_lines]
+
+    def callee(call: Call) -> str:
+        """The routine `call` means. A local label that is used more than
+        once in the file is named after the global label it follows."""
+        name, line = call.target, call.src.line
+        defs = [ln for ln in active if ln.label == name]
+        if not _is_local_label(name) or len(defs) < 2:
+            return name
+        scope = bisect_right(globals_at, line)
+        if name.startswith(":"):
+            defs = [d for d in defs if bisect_right(globals_at, d.lineno) == scope]
+        else:
+            defs = [d for d in defs if d.lineno <= line][-1:]
+        if not defs:
+            return name
+        home = bisect_right(globals_at, defs[0].lineno)
+        if home == 0:
+            return name
+        full = f"{global_lines[home - 1].label}{name}"
+        first = lines.index(defs[0])
+        while lines[first].mnemonic is None or first in inactive:
+            first += 1
+        label_to_instr_index[full] = first
+        local_entries.add(full)
+        return full
+
+    local_entries: set[str] = set()
 
     # Map label -> index in `lines` of the line whose *next* code
     # instruction the label refers to. Bare-label lines just attach
@@ -1056,6 +1148,7 @@ def lift_file(
         subsumes the old return-trampoline handling."""
         for _ in range(64):  # fixpoint guard; chains are short in practice
             defined = {it.name for it in routine.body if isinstance(it, Label)}
+            defined.update(routine.all_entry_names())
             missing: list[str] = []
             for item in routine.body:
                 tgt: str | None = None
@@ -1143,8 +1236,14 @@ def lift_file(
             if extra not in ordered:
                 ordered.append(extra)
 
+        # A local label there belongs to the code before or is a loop's top.
+        ordered.sort(key=_is_local_label)
+        if name in local_entries:
+            ordered = [name]
         routine = walk_from(idx, ordered)
         _attach_local_blocks(routine, idx)
+        _unique_labels(routine, globals_at)
+        _mark_decimal(routine)
         module.routines.append(routine)
         for n in routine.all_entry_names():
             lifted_names.add(n)
@@ -1153,12 +1252,14 @@ def lift_file(
         # resolve them. We only chase labels we know live in this file
         # — cross-module callees are looked up at run time via the
         # module / alias maps the caller passes to the interpreter.
-        for item in routine.body:
+        for i, item in enumerate(routine.body):
             target: str | None = None
             if isinstance(item, Goto) and item.kind == "tail_call":
                 target = item.target
             elif isinstance(item, Call):
-                target = item.target
+                target = callee(item)
+                if target != item.target:
+                    routine.body[i] = replace(item, target=target)
             if target and target in label_to_instr_index and target not in lifted_names:
                 requested.append(target)
 

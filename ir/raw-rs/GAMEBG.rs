@@ -87,6 +87,7 @@ mod sym {
     pub const FCharVars: usize = 0x0070;
     pub const FCharX: usize = 0x0071;
     pub const FCharY: usize = 0x0073;
+    pub const GuardColor: usize = 0x0216;
     pub const IMAGE: usize = 0x0004;
     pub const KidAction: usize = 0x0056;
     pub const KidBlockX: usize = 0x0054;
@@ -372,6 +373,20 @@ impl Cpu {
         return;
     }
 
+    fn DRAWGUARD(&mut self) {
+        self.set_a(self.mem[sym::GuardColor]);
+        if self.reg.a != 0x00 {
+            if !self.flags.z {
+                self.DrawShifted();
+                return;
+            }
+        }
+        self.mem[sym::OPACITY] = 0x04;
+        self.set_a(0x82);
+        self.addmid();
+        return;
+    }
+
     fn DrawNormal(&mut self) {
         self.mem[sym::OPACITY] = 0x04;
         self.set_a(0x82);
@@ -539,7 +554,7 @@ impl Cpu {
                 11 => {
                     self.set_a(0x88);
                     self.set_y(0x01);
-                    self._3adraw();
+                    self.DRAWKIDMETER_3adraw();
                     pc = 12;
                 }
                 12 => {
@@ -547,7 +562,7 @@ impl Cpu {
                 }
                 13 => {
                     self.set_a(self.mem[(sym::bline - 1 + self.reg.y as usize) & 0xffff]);
-                    self._3adraw();
+                    self.DRAWKIDMETER_3adraw();
                     pc = 2;
                 }
                 14 => {
@@ -589,7 +604,7 @@ impl Cpu {
                     }
                 }
                 18 => {
-                    self._3adrawimg();
+                    self.DRAWKIDMETER_3adrawimg();
                     let _v = self.mem[sym::xsave].wrapping_add(1);
                     self.mem[sym::xsave] = _v;
                     self.set_nz(_v);
@@ -778,7 +793,7 @@ impl Cpu {
                 }
                 17 => {
                     self.set_a(self.mem[(sym::bline - 1 + self.reg.y as usize) & 0xffff]);
-                    self._3adraw();
+                    self.DRAWOPPMETER_3adraw();
                     pc = 7;
                 }
                 18 => {
@@ -1027,6 +1042,10 @@ impl Cpu {
     }
 
     fn FLOW(&mut self) {
+        let _o: u8 = 0x08;
+        self.flags.c = self.reg.y >= _o;
+        self.flags.z = self.reg.y == _o;
+        self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
         if self.reg.y >= 0x08 {
             return;
         }
@@ -1083,6 +1102,10 @@ impl Cpu {
     fn ADDCHAROBJ(&mut self) {
         self.set_x(self.mem[sym::objX]);
         self.set_x(self.reg.x.wrapping_add(1));
+        let _o: u8 = 0x14;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x14 {
             return;
         }
@@ -1112,6 +1135,10 @@ impl Cpu {
     fn SETOBJINDX(&mut self) {
         self.set_a(self.mem[sym::FCharIndex]);
         self.mem[(sym::objINDX + self.reg.x as usize) & 0xffff] = self.reg.a;
+        let _o: u8 = 0x1e;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x1e {
             return;
         }
@@ -1166,7 +1193,7 @@ impl Cpu {
         return;
     }
 
-    fn _3adraw(&mut self) {
+    fn DRAWKIDMETER_3adraw(&mut self) {
         self.mem[sym::IMAGE] = self.reg.a;
         self.set_x(self.mem[sym::xsave]);
         self.set_a(self.reg.y);
@@ -1175,14 +1202,30 @@ impl Cpu {
         self.flags.c = (_r >> 8) != 0;
         self.set_a(_r as u8);
         self.mem[sym::xsave] = self.reg.a;
-        self.mem[sym::XCO] = self.mem[(sym::OppStrX + self.reg.x as usize) & 0xffff];
-        self.set_a(self.mem[(sym::OppStrOFF + self.reg.x as usize) & 0xffff]);
+        self.mem[sym::XCO] = self.mem[(sym::KidStrX + self.reg.x as usize) & 0xffff];
+        self.set_a(self.mem[(sym::KidStrOFF + self.reg.x as usize) & 0xffff]);
         self.mem[sym::OFFSET] = self.reg.a;
         self.addmsg();
         return;
     }
 
-    fn _3adrawimg(&mut self) {
+    fn DRAWKIDMETER_3adrawimg(&mut self) {
+        self.mem[sym::XCO] = self.mem[(sym::KidStrX + self.reg.x as usize) & 0xffff];
+        self.set_a(self.mem[(sym::KidStrOFF + self.reg.x as usize) & 0xffff]);
+        self.mem[sym::OFFSET] = self.reg.a;
+        self.addmsg();
+        return;
+    }
+
+    fn DRAWOPPMETER_3adraw(&mut self) {
+        self.mem[sym::IMAGE] = self.reg.a;
+        self.set_x(self.mem[sym::xsave]);
+        self.set_a(self.reg.y);
+        self.flags.c = false;
+        let _r = (self.reg.a as u16) + self.mem[sym::xsave] as u16 + (self.flags.c as u16);
+        self.flags.c = (_r >> 8) != 0;
+        self.set_a(_r as u8);
+        self.mem[sym::xsave] = self.reg.a;
         self.mem[sym::XCO] = self.mem[(sym::OppStrX + self.reg.x as usize) & 0xffff];
         self.set_a(self.mem[(sym::OppStrOFF + self.reg.x as usize) & 0xffff]);
         self.mem[sym::OFFSET] = self.reg.a;

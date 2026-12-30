@@ -41,10 +41,13 @@ Two separate Rust bodies live in this repo:
 
 - `ir/crate/` — the **lift** described above (mechanical, `Cpu`-based,
   `@generated`). Reference only; not the game you run.
-- `crates/pop-rs/src/` — the **runtime port**. `world.rs` / `game.rs` are a
-  hand-written *idiomatic* reimplementation ("Path B"): it reads the original
-  for *behaviour* and reuses its *art*, but the runtime is fresh Rust. This is
-  the live game. `src/modules/` + `src/data/` are reserved for the Pass-4
+- `crates/pop-rs/src/` — the **runtime port**. `world.rs` / `actor.rs` /
+  `story.rs` / `sound.rs` / `music.rs` are a hand-written *idiomatic* reimplementation ("Path B"): it reads
+  the original for *behaviour* and reuses its *art*, but the runtime is fresh
+  Rust. `actor.rs` (the kid and his opponents) and `actor/fight.rs` (swords, guard
+  AI: `AUTO.S`) are the exception: they follow `CTRL.S` / `COLL.S` /
+  `CTRLSUBS.S` rule by rule, in the original's coordinates: compare with those
+  before changing a number. This is the live game. `src/modules/` + `src/data/` are reserved for the Pass-4
   generated port (mostly stubs today; do not hand-edit those either).
 
 When implementing gameplay, write idiomatic Rust in `crates/pop-rs/`; use the
@@ -58,8 +61,8 @@ ir/raw-rs/           lifted Rust (flat per-module) + SUMMARY.md
 ir/raw/, ir/pilot/   .ir1/.ir2/.ir3 IR snapshots
 vendor/pop-apple2/   original Apple II 6502 source (submodule, read-only)
 tooling/pop_lifter/  Python lifter: Merlin .S → IR1..IR3 → Rust
-crates/pop-rs/       the runtime port (world.rs / game.rs = Path B)
-crates/pop-assets/   asset extraction/decode; crates/pop-cli/ = `pop` binary
+crates/pop-rs/       the runtime port (world.rs / actor.rs / story.rs / sound.rs / music.rs = Path B)
+crates/pop-assets/   asset extraction/decode (disk.rs = original disk image); crates/pop-cli/ = `pop` binary
 docs/                architecture & per-area notes
 ```
 

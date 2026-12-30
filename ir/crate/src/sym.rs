@@ -219,6 +219,7 @@ pub const TEXToff: usize = 0xc050;
 pub const TEXTon: usize = 0xc051;
 pub const TOPCUT: usize = 0x000f;
 pub const TOPEDGE: usize = 0x00f8;
+pub const USEROM: usize = 0xc082;
 pub const V2: usize = 0x0004;
 pub const V3: usize = 0x0005;
 pub const V4: usize = 0x0006;

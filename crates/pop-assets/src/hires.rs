@@ -297,6 +297,45 @@ pub fn render_linear_topdown_rows(
     })
 }
 
+/// Bytes per row of a double hi-res screen.
+pub const DOUBLE_BYTES_PER_ROW: usize = 2 * HIRES_BYTES_PER_ROW;
+
+/// Render a double hi-res screen, 560 dots wide: scan-lines from the top down,
+/// each byte's top bit unused.
+///
+/// `None` if `bytes` is not exactly one screen.
+#[must_use]
+pub fn render_double(bytes: &[u8], mode: RenderMode) -> Option<Frame> {
+    const WIDTH: usize = 2 * HIRES_WIDTH;
+    if bytes.len() != DOUBLE_BYTES_PER_ROW * HIRES_HEIGHT {
+        return None;
+    }
+    let mut pixels = vec![0; WIDTH * HIRES_HEIGHT * 4];
+    let rows = bytes.chunks_exact(DOUBLE_BYTES_PER_ROW);
+    for (row, out) in rows.zip(pixels.chunks_exact_mut(WIDTH * 4)) {
+        if mode == RenderMode::Monochrome {
+            render_row_mono(row, out);
+            continue;
+        }
+        let mut bits = [false; WIDTH];
+        unpack_row_bits(row, &mut bits);
+        // The last dots go on past the edge, so that white stays white there.
+        let last = bits[WIDTH - 1];
+        let signal: Vec<f32> = bits
+            .into_iter()
+            .chain([last; NTSC_WIN])
+            .map(|lit| f32::from(u8::from(lit)))
+            .collect();
+        // The picture starts 7 dots earlier than a hi-res one.
+        demodulate(&signal, 1, 1, out);
+    }
+    Some(Frame {
+        width: u32::try_from(WIDTH).ok()?,
+        height: u32::try_from(HIRES_HEIGHT).ok()?,
+        pixels,
+    })
+}
+
 /// Unpack a row of `row.len() * 7` per-pixel "lit" bits into `bits`,
 /// LSB-first within each byte (so bit 0 of byte 0 is the leftmost
 /// pixel). Panics in debug if `bits.len() != row.len() * 7`.
@@ -338,7 +377,6 @@ fn render_row_mono(row: &[u8], out: &mut [u8]) {
 /// for each output pixel demodulate luma (`Y`, window average) and
 /// chroma (`I`/`Q`, the signal mixed against the period-4 subcarrier)
 /// over a one-cycle window and convert `YIQ → RGB`.
-#[allow(clippy::cast_precision_loss, clippy::many_single_char_names)]
 fn render_row_ntsc(row: &[u8], out: &mut [u8], sig: &mut Vec<f32>) {
     let width = row.len() * 7;
     // 2× oversample; +2 tail so the last pixel's window never indexes
@@ -362,6 +400,14 @@ fn render_row_ntsc(row: &[u8], out: &mut [u8], sig: &mut Vec<f32>) {
         sig[2 * width] = last;
         sig[2 * width + 1] = last;
     }
+    demodulate(sig, 2, 0, out);
+}
+
+/// Turn the signal `sig`, four samples to a colour cycle, into the RGBA pixels
+/// of `out`, each `step` samples after the one before. `phase` is where in the
+/// cycle the signal starts.
+#[allow(clippy::cast_precision_loss, clippy::many_single_char_names)]
+fn demodulate(sig: &[f32], step: usize, phase: usize, out: &mut [u8]) {
     // Subcarrier samples for the four phases (period = 4 samples).
     let mut cos_p = [0.0f32; 4];
     let mut sin_p = [0.0f32; 4];
@@ -371,12 +417,12 @@ fn render_row_ntsc(row: &[u8], out: &mut [u8], sig: &mut Vec<f32>) {
         *s = a.sin();
     }
     // One-cycle demodulation window per output pixel.
-    for x in 0..width {
-        let base = 2 * x;
+    for x in 0..out.len() / 4 {
+        let base = step * x;
         let (mut y, mut iq_i, mut iq_q) = (0.0f32, 0.0f32, 0.0f32);
         for k in 0..NTSC_WIN {
             let s = sig[base + k];
-            let p = (base + k) & 3;
+            let p = (base + k + phase) & 3;
             y += s;
             iq_i += s * cos_p[p];
             iq_q += s * sin_p[p];
@@ -419,6 +465,34 @@ mod tests {
 
     const TEST_WHITE: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
     const TEST_BLACK: [u8; 4] = [0x00, 0x00, 0x00, 0xff];
+
+    #[test]
+    fn double_hires_shows_the_lores_colours() {
+        // Four dots make a colour: the first alone is dark blue, the third
+        // brown, the last two orange.
+        let colour = |dots: u32| {
+            let line = (0..560).filter(|x| dots >> (x % 4) & 1 == 1);
+            let mut row = [0u8; DOUBLE_BYTES_PER_ROW];
+            line.for_each(|x| row[x / 7] |= 1 << (x % 7));
+            let frame = render_double(&row.repeat(HIRES_HEIGHT), RenderMode::NtscColor).unwrap();
+            let px = frame.pixel(280, 100).unwrap();
+            (px[0], px[1], px[2])
+        };
+        let (r, g, b) = colour(0b0001);
+        assert!(b > r && b > g, "dark blue: {r} {g} {b}");
+        let (r, g, b) = colour(0b0100);
+        assert!(r > b && g > b, "brown: {r} {g} {b}");
+        // Violet is what hi-res makes of every other pixel.
+        let hires = render_linear(&[0x55, 0x2a].repeat(20), 40, 1, RenderMode::NtscColor);
+        let violet = hires.unwrap();
+        let violet = violet.pixel(140, 0).unwrap();
+        assert_eq!(colour(0b1001), (violet[0], violet[1], violet[2]));
+        let (r, g, b) = colour(0b1100);
+        assert!(r > g && g > b, "orange: {r} {g} {b}");
+        assert_eq!(colour(0b1111), (255, 255, 255));
+        assert_eq!(colour(0), (0, 0, 0));
+        assert!(render_double(&[0; 5], RenderMode::NtscColor).is_none());
+    }
 
     #[test]
     fn render_linear_flips_rows_bottom_up_to_top_down() {

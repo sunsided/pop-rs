@@ -204,6 +204,19 @@ fn DRAWSHAD {
   tail_call DrawEored                ; GAMEBG.S:415
 }
 
+fn DRAWGUARD {
+  a = *GuardColor@0x0216        ; GAMEBG.S:427
+  if a == #0x00 goto DrawNormal  ; GAMEBG.S:428
+  if ne goto DrawShifted       ; GAMEBG.S:429
+DrawNormal:
+  a = #mask                  ; GAMEBG.S:433
+  *OPACITY@0x0006 = a            ; GAMEBG.S:434
+  a = #UseLayrsave.$80                  ; GAMEBG.S:436
+  tail_call addmid                ; GAMEBG.S:437
+]rts:
+  return                           ; GAMEBG.S:439
+}
+
 fn DrawNormal {
   a = #mask                  ; GAMEBG.S:433
   *OPACITY@0x0006 = a            ; GAMEBG.S:434
@@ -291,12 +304,12 @@ fn DRAWKIDMETER {
 :steady:
   a = #bullet                  ; GAMEBG.S:533
   y = #0x01                  ; GAMEBG.S:534
-  call :draw                  ; GAMEBG.S:535
+  call DRAWKIDMETER:draw                  ; GAMEBG.S:535
 :skip:
   goto :darkpart                ; GAMEBG.S:536
 :drline:
   a = *(bline-1@0x015f + y)   ; GAMEBG.S:540
-  call :draw                  ; GAMEBG.S:541
+  call DRAWKIDMETER:draw                  ; GAMEBG.S:541
   goto :loop                ; GAMEBG.S:542
 :draw:
   *IMAGE@0x0004 = a            ; GAMEBG.S:544
@@ -320,7 +333,7 @@ fn DRAWKIDMETER {
   x = *xsave@0x00e8        ; GAMEBG.S:566
   cmp x, *MaxKidStr@0x00d0    ; GAMEBG.S:567
   if x >= *MaxKidStr@0x00d0 goto ]rts  ; GAMEBG.S:568
-  call :drawimg                  ; GAMEBG.S:569
+  call DRAWKIDMETER:drawimg                  ; GAMEBG.S:569
   *xsave@0x00e8 += 1                         ; GAMEBG.S:570
   if ne goto :dloop       ; GAMEBG.S:571
 ]rts:
@@ -381,7 +394,7 @@ fn DRAWOPPMETER {
   goto :draw                ; GAMEBG.S:632
 :drline:
   a = *(bline-1@0x015f + y)   ; GAMEBG.S:636
-  call :draw                  ; GAMEBG.S:637
+  call DRAWOPPMETER:draw                  ; GAMEBG.S:637
   goto :loop                ; GAMEBG.S:638
 :draw:
   *IMAGE@0x0004 = a            ; GAMEBG.S:640
@@ -466,7 +479,7 @@ SETUPFLAME:
   *TABLE@0x0007 = a            ; GAMEBG.S:753
   a = #>bgtable1                  ; GAMEBG.S:754
   *TABLE+1@0x0008 = a            ; GAMEBG.S:755
-]rts:
+]rts_2:
   return                           ; GAMEBG.S:757
 }
 
@@ -600,6 +613,7 @@ fn RECHECKYEL {
 }
 
 fn FLOW {
+  cmp y, #0x08              ; GAMEBG.S:919
   if y >= #0x08 goto ]rts  ; GAMEBG.S:920
   call initlay                  ; GAMEBG.S:921
   a = #glassy                  ; GAMEBG.S:922
@@ -656,6 +670,7 @@ fn SETUPCOMIX {
   if a < #0x6a goto :80  ; GAMEBG.S:981
   if a < #0x6f goto :low  ; GAMEBG.S:983
 :80:
+  cmp a, #0xb2              ; GAMEBG.S:984
   if a == #0xb2 goto ]rts  ; GAMEBG.S:985
   a = #0xf1                  ; GAMEBG.S:987
   x = *CharID@0x004d        ; GAMEBG.S:988
@@ -711,6 +726,7 @@ fn SETUPCOMIX {
 fn ADDCHAROBJ {
   x = *objX@0xb493        ; GAMEBG.S:1051
   x += 1                         ; GAMEBG.S:1052
+  cmp x, #maxobj              ; GAMEBG.S:1053
   if x >= #maxobj goto ]rts  ; GAMEBG.S:1054
   *objX@0xb493 = x            ; GAMEBG.S:1055
   *(objTYP@0xb4f7 + x) = a   ; GAMEBG.S:1057
@@ -751,6 +767,7 @@ fn ADDCHAROBJ {
 fn SETOBJINDX {
   a = *FCharIndex@0x0075        ; GAMEBG.S:1106
   *(objINDX@0xb47f + x) = a   ; GAMEBG.S:1107
+  cmp a, #0x1e              ; GAMEBG.S:1109
   if a >= #0x1e goto :os  ; GAMEBG.S:1110
   x = a                            ; GAMEBG.S:1112
   a = #0x01                  ; GAMEBG.S:1114
@@ -811,7 +828,58 @@ fn prchar {
   usr $a9,17,$00,*-org            ; build-time RW18 disk write (no bytes emitted) — GAMEBG.S:1191
 }
 
-fn :draw {
+fn DRAWKIDMETER:draw {
+  *IMAGE@0x0004 = a            ; GAMEBG.S:544
+  x = *xsave@0x00e8        ; GAMEBG.S:545
+  a = y                            ; GAMEBG.S:546
+  c = 0                            ; GAMEBG.S:547
+  a = a + *xsave@0x00e8 + c    ; GAMEBG.S:548
+  *xsave@0x00e8 = a            ; GAMEBG.S:549
+:drawimg:
+  a = *(KidStrX@0x015c + x)   ; GAMEBG.S:553
+  *XCO@0x0001 = a            ; GAMEBG.S:554
+  a = *(KidStrOFF@0x015d + x)   ; GAMEBG.S:555
+  *OFFSET@0x0003 = a            ; GAMEBG.S:556
+  tail_call addmsg                ; GAMEBG.S:557
+:darkpart:
+  a = #and                  ; GAMEBG.S:562
+  *OPACITY@0x0006 = a            ; GAMEBG.S:563
+  a = #blank                  ; GAMEBG.S:564
+  *IMAGE@0x0004 = a            ; GAMEBG.S:565
+:dloop:
+  x = *xsave@0x00e8        ; GAMEBG.S:566
+  cmp x, *MaxKidStr@0x00d0    ; GAMEBG.S:567
+  if x >= *MaxKidStr@0x00d0 goto ]rts  ; GAMEBG.S:568
+  call DRAWKIDMETER:drawimg                  ; GAMEBG.S:569
+  *xsave@0x00e8 += 1                         ; GAMEBG.S:570
+  if ne goto :dloop       ; GAMEBG.S:571
+]rts:
+  return                           ; GAMEBG.S:572
+}
+
+fn DRAWKIDMETER:drawimg {
+  a = *(KidStrX@0x015c + x)   ; GAMEBG.S:553
+  *XCO@0x0001 = a            ; GAMEBG.S:554
+  a = *(KidStrOFF@0x015d + x)   ; GAMEBG.S:555
+  *OFFSET@0x0003 = a            ; GAMEBG.S:556
+  tail_call addmsg                ; GAMEBG.S:557
+:darkpart:
+  a = #and                  ; GAMEBG.S:562
+  *OPACITY@0x0006 = a            ; GAMEBG.S:563
+  a = #blank                  ; GAMEBG.S:564
+  *IMAGE@0x0004 = a            ; GAMEBG.S:565
+:dloop:
+  x = *xsave@0x00e8        ; GAMEBG.S:566
+  cmp x, *MaxKidStr@0x00d0    ; GAMEBG.S:567
+  if x >= *MaxKidStr@0x00d0 goto ]rts  ; GAMEBG.S:568
+  call DRAWKIDMETER:drawimg                  ; GAMEBG.S:569
+  *xsave@0x00e8 += 1                         ; GAMEBG.S:570
+  if ne goto :dloop       ; GAMEBG.S:571
+]rts:
+  return                           ; GAMEBG.S:572
+}
+
+fn DRAWOPPMETER:draw {
   *IMAGE@0x0004 = a            ; GAMEBG.S:640
   x = *xsave@0x00e8        ; GAMEBG.S:641
   a = y                            ; GAMEBG.S:642
@@ -831,27 +899,6 @@ fn :draw {
   *IMAGE@0x0004 = a            ; GAMEBG.S:657
   x = *xsave@0x00e8        ; GAMEBG.S:658
   goto :drawimg                ; GAMEBG.S:659
-}
-
-fn :drawimg {
-  a = *(OppStrX@0x015e + x)   ; GAMEBG.S:647
-  *XCO@0x0001 = a            ; GAMEBG.S:648
-  a = *(OppStrOFF@0x015f + x)   ; GAMEBG.S:649
-  *OFFSET@0x0003 = a            ; GAMEBG.S:650
-  tail_call addmsg                ; GAMEBG.S:651
-:darkpart:
-  a = #and.$80                  ; GAMEBG.S:654
-  *OPACITY@0x0006 = a            ; GAMEBG.S:655
-  a = #blank                  ; GAMEBG.S:656
-  *IMAGE@0x0004 = a            ; GAMEBG.S:657
-  x = *xsave@0x00e8        ; GAMEBG.S:658
-  goto :drawimg                ; GAMEBG.S:659
-:drawimg:
-  a = *(KidStrX@0x015c + x)   ; GAMEBG.S:553
-  *XCO@0x0001 = a            ; GAMEBG.S:554
-  a = *(KidStrOFF@0x015d + x)   ; GAMEBG.S:555
-  *OFFSET@0x0003 = a            ; GAMEBG.S:556
-  tail_call addmsg                ; GAMEBG.S:557
 }
 
 fn ]setch6 {

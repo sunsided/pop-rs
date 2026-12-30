@@ -51,6 +51,10 @@ pub fn PLAYBACK(cpu: &mut Cpu) {
 pub fn makesound(cpu: &mut Cpu) {
     cpu.flags.c = (cpu.reg.a >> 7) != 0;
     cpu.set_a(cpu.reg.a.wrapping_shl(1));
+    let _o: u8 = 0x28;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a >= 0x28 {
         return;
     }

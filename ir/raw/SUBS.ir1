@@ -1420,6 +1420,22 @@ fn DEADENEMY {
   tail_call pushpp                ; SUBS.S:1738
 }
 
+fn MIRAPPEAR {
+  a = *level@0x03f4        ; SUBS.S:1748
+  cmp a, #0x04              ; SUBS.S:1749
+  if ne goto ]rts       ; SUBS.S:1750
+  a = #mirscrn                  ; SUBS.S:1752
+  x = #mirx                  ; SUBS.S:1753
+  y = #miry                  ; SUBS.S:1754
+  call rdblock                  ; SUBS.S:1755
+  a = #mirror                  ; SUBS.S:1756
+  *(BlueType@0x0024)[y] = a   ; SUBS.S:1757
+  return                           ; SUBS.S:1758
+  usr $a9,20,$400,*-org            ; build-time RW18 disk write (no bytes emitted) — SUBS.S:1765
+]rts:
+  return                           ; SUBS.S:1711
+}
+
 fn :trigloose {
   call rdblock1                  ; SUBS.S:132
   cmp a, #loose              ; SUBS.S:133

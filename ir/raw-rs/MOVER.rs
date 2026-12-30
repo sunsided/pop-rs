@@ -188,12 +188,20 @@ impl Cpu {
 
     fn addtrob(&mut self) {
         self.searchtrob();
+        let _o: u8 = 0x00;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x != 0x00 {
             self.set_a(self.mem[sym::trdirec]);
             self.mem[(sym::trdirec + self.reg.x as usize) & 0xffff] = self.reg.a;
             return;
         }
         self.set_x(self.mem[sym::numtrans]);
+        let _o: u8 = 0x1f;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x == 0x1f {
             return;
         }
@@ -208,6 +216,10 @@ impl Cpu {
 
     fn addamob(&mut self) {
         self.set_x(self.mem[sym::nummob]);
+        let _o: u8 = 0x0f;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x == 0x0f {
             return;
         }
@@ -243,6 +255,10 @@ impl Cpu {
         self.mem[sym::state] = self.reg.a;
         self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
         if self.reg.a != 0x00 {
+            let _o: u8 = 0x06;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a < 0x06 {
                 return;
             }
@@ -326,6 +342,10 @@ impl Cpu {
         if !self.flags.n {
             return;
         }
+        let _o: u8 = 0xff;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == 0xff {
             return;
         }
@@ -625,100 +645,46 @@ impl Cpu {
 
     // aliases: :loop
     fn trigger(&mut self) {
-        let mut pc: u32 = 0;
-        loop {
-            match pc {
-                0 => {
-                    self.set_x(self.mem[sym::linkindex]);
-                    self.set_a(self.mem[(sym::LINKLOC + self.reg.x as usize) & 0xffff]);
-                    let _o: u8 = 0xff;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0xff {
-                        pc = 4;
-                    } else {
-                        pc = 1;
-                    }
-                }
-                1 => {
-                    self.getloc();
-                    self.mem[sym::trloc] = self.reg.a;
-                    self.getscrn();
-                    self.mem[sym::trscrn] = self.reg.a;
-                    self.calcblue();
-                    self.set_y(self.mem[sym::trloc]);
-                    self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.set_a(self.reg.a & 0x1f);
-                    self.trigobj();
-                    self.set_a(self.mem[sym::trdirec]);
-                    if (self.reg.a as i8) < 0 {
-                        pc = 3;
-                    } else {
-                        pc = 2;
-                    }
-                }
-                2 => {
-                    self.addtrob();
-                    pc = 3;
-                }
-                3 => {
-                    self.set_x(self.mem[sym::linkindex]);
-                    let _v = self.mem[sym::linkindex].wrapping_add(1);
-                    self.mem[sym::linkindex] = _v;
-                    self.set_nz(_v);
-                    self.getlastflag();
-                    if self.flags.z {
-                        pc = 5;
-                    } else {
-                        pc = 4;
-                    }
-                }
-                4 => {
-                    return;
-                }
-                5 => {
-                    self.set_a(self.mem[(sym::trloc + self.reg.x as usize) & 0xffff]);
-                    let _o: u8 = self.mem[sym::trloc];
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a != self.mem[sym::trloc] {
-                        pc = 7;
-                    } else {
-                        pc = 6;
-                    }
-                }
-                6 => {
-                    self.set_a(self.mem[(sym::trscrn + self.reg.x as usize) & 0xffff]);
-                    let _o: u8 = self.mem[sym::trscrn];
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == self.mem[sym::trscrn] {
-                        pc = 4;
-                    } else {
-                        pc = 7;
-                    }
-                }
-                7 => {
-                    self.set_x(self.reg.x.wrapping_sub(1));
-                    if self.reg.x != 0x00 {
-                        pc = 5;
-                    } else {
-                        pc = 8;
-                    }
-                }
-                8 => {
-                    pc = 4;
-                }
-                _ => unreachable!(),
-            }
+        self.set_x(self.mem[sym::linkindex]);
+        self.set_a(self.mem[(sym::LINKLOC + self.reg.x as usize) & 0xffff]);
+        let _o: u8 = 0xff;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a == 0xff {
+            return;
         }
+        self.getloc();
+        self.mem[sym::trloc] = self.reg.a;
+        self.getscrn();
+        self.mem[sym::trscrn] = self.reg.a;
+        self.calcblue();
+        self.set_y(self.mem[sym::trloc]);
+        self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+        self.set_a(self.reg.a & 0x1f);
+        self.trigobj();
+        self.set_a(self.mem[sym::trdirec]);
+        if (self.reg.a as i8) >= 0 {
+            self.addtrob();
+        }
+        self.set_x(self.mem[sym::linkindex]);
+        let _v = self.mem[sym::linkindex].wrapping_add(1);
+        self.mem[sym::linkindex] = _v;
+        self.set_nz(_v);
+        self.getlastflag();
+        if self.flags.z {
+            self.trigger();
+            return;
+        }
+        return;
     }
 
     fn trigobj(&mut self) {
         if self.reg.a != 0x04 {
+            let _o: u8 = 0x10;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a != 0x10 {
                 return;
             }
@@ -745,216 +711,75 @@ impl Cpu {
     }
 
     fn triggate(&mut self) {
-        let mut pc: u32 = 0;
-        loop {
-            match pc {
-                0 => {
-                    self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.set_x(self.mem[sym::pptype]);
-                    let _o: u8 = 0x0f;
-                    self.flags.c = self.reg.x >= _o;
-                    self.flags.z = self.reg.x == _o;
-                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.x == 0x0f {
-                        pc = 7;
-                    } else {
-                        pc = 1;
-                    }
-                }
-                1 => {
+        'b11: {
+            'b10: {
+                self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+                self.set_x(self.mem[sym::pptype]);
+                let _o: u8 = 0x0f;
+                self.flags.c = self.reg.x >= _o;
+                self.flags.z = self.reg.x == _o;
+                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.x != 0x0f {
                     let _o: u8 = 0x0e;
                     self.flags.c = self.reg.x >= _o;
                     self.flags.z = self.reg.x == _o;
                     self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.x == 0x0e {
-                        pc = 5;
+                        self.set_x(0x02);  // open & jam
+                        self.mem[sym::trdirec] = self.reg.x;
+                        let _o: u8 = 0xbc;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0xbc {
+                            break 'b11;
+                        } else {
+                            self.set_a(0xff);  // "jammed open" state
+                            if (self.reg.a as i8) < 0 {
+                                break 'b10;
+                            }
+                        }
                     } else {
-                        pc = 2;
+                        let _o: u8 = 0x00;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x00 {
+                            self.set_a(0x03);  // down fast
+                            self.mem[sym::trdirec] = self.reg.a;
+                            return;
+                        }
+                        self.stopobj();
+                        return;
                     }
                 }
-                2 => {
-                    let _o: u8 = 0x00;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a != 0x00 {
-                        pc = 4;
-                    } else {
-                        pc = 3;
-                    }
-                }
-                3 => {
+                self.set_x(0x01);  // open
+                self.mem[sym::trdirec] = self.reg.x;
+                let _o: u8 = 0xff;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a == 0xff {
                     self.stopobj();
                     return;
                 }
-                4 => {
-                    self.set_a(0x03);  // down fast
-                    self.mem[sym::trdirec] = self.reg.a;
-                    return;
-                }
-                5 => {
-                    self.set_x(0x02);  // open & jam
-                    self.mem[sym::trdirec] = self.reg.x;
-                    let _o: u8 = 0xbc;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a < 0xbc {
-                        pc = 17;
-                    } else {
-                        pc = 6;
-                    }
-                }
-                6 => {
-                    self.set_a(0xff);  // "jammed open" state
-                    if (self.reg.a as i8) < 0 {
-                        pc = 10;
-                    } else {
-                        pc = 7;
-                    }
-                }
-                7 => {
-                    self.set_x(0x01);  // open
-                    self.mem[sym::trdirec] = self.reg.x;
-                    let _o: u8 = 0xff;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0xff {
-                        pc = 3;
-                    } else {
-                        pc = 8;
-                    }
-                }
-                8 => {
-                    let _o: u8 = 0xbc;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a < 0xbc {
-                        pc = 17;
-                    } else {
-                        pc = 9;
-                    }
-                }
-                9 => {
+                let _o: u8 = 0xbc;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a < 0xbc {
+                    break 'b11;
+                } else {
                     self.set_a(0xee);
-                    pc = 10;
                 }
-                10 => {
-                    self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    if !self.flags.z {
-                        pc = 3;
-                    } else {
-                        pc = 11;
-                    }
-                }
-                11 => {
-                    pc = 12;
-                }
-                12 => {
-                    return;
-                }
-                13 => {
-                    self.set_a(0x00);
-                    self.mem[sym::trobcount] = self.reg.a;
-                    self.set_x(self.mem[sym::numtrans]);
-                    if self.reg.x == 0x00 {
-                        pc = 12;
-                    } else {
-                        pc = 14;
-                    }
-                }
-                14 => {
-                    self.set_a(0x00);
-                    self.local.insert(("]cleanflag", 0), self.reg.a);
-                    pc = 15;
-                }
-                15 => {
-                    self.mem[sym::tempnt] = self.reg.x;
-                    self.animobj();
-                    self.set_x(self.mem[sym::tempnt]);
-                    self.set_a(self.mem[sym::trdirec]);
-                    if (self.reg.a as i8) >= 0 {
-                        pc = 17;
-                    } else {
-                        pc = 16;
-                    }
-                }
-                16 => {
-                    self.set_a(0xff);  // yes--mark it for deletion
-                    self.local.insert(("]cleanflag", 0), self.reg.a);
-                    pc = 17;
-                }
-                17 => {
-                    self.mem[(sym::trdirec + self.reg.x as usize) & 0xffff] = self.reg.a;
-                    self.set_x(self.reg.x.wrapping_sub(1));
-                    if self.reg.x != 0x00 {
-                        pc = 15;
-                    } else {
-                        pc = 18;
-                    }
-                }
-                18 => {
-                    self.set_a(self.local.get(&("]cleanflag", 0)).copied().unwrap_or(0));
-                    if self.reg.a == 0x00 {
-                        pc = 12;
-                    } else {
-                        pc = 19;
-                    }
-                }
-                19 => {
-                    self.set_x(0x01);  // source index (assume numtrans > 0)
-                    self.set_y(0x00);  // dest index
-                    pc = 20;
-                }
-                20 => {
-                    self.set_a(self.mem[(sym::trdirec + self.reg.x as usize) & 0xffff]);
-                    let _o: u8 = 0xff;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0xff {
-                        pc = 22;
-                    } else {
-                        pc = 21;
-                    }
-                }
-                21 => {
-                    self.set_y(self.reg.y.wrapping_add(1));
-                    self.mem[(sym::trdirec + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    self.set_a(self.mem[(sym::trloc + self.reg.x as usize) & 0xffff]);
-                    self.mem[(sym::trloc + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    self.set_a(self.mem[(sym::trscrn + self.reg.x as usize) & 0xffff]);
-                    self.mem[(sym::trscrn + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    pc = 22;
-                }
-                22 => {
-                    self.set_x(self.reg.x.wrapping_add(1));
-                    let _o: u8 = self.mem[sym::numtrans];
-                    self.flags.c = self.reg.x >= _o;
-                    self.flags.z = self.reg.x == _o;
-                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.x < self.mem[sym::numtrans] {
-                        pc = 20;
-                    } else {
-                        pc = 23;
-                    }
-                }
-                23 => {
-                    if self.flags.z {
-                        pc = 20;
-                    } else {
-                        pc = 24;
-                    }
-                }
-                24 => {
-                    self.mem[sym::numtrans] = self.reg.y;
-                    return;
-                }
-                _ => unreachable!(),
+            }
+            self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = self.reg.a;
+            if !self.flags.z {
+                self.stopobj();
+                return;
             }
         }
+        return;
     }
 
     fn ANIMTRANS(&mut self) {
@@ -1331,6 +1156,10 @@ impl Cpu {
         let tmp0 = self.reg.a;
         self.chgtimer();
         self.reg.a = tmp0;
+        let _o: u8 = 0x02;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x02 {
             return;
         }
@@ -1391,6 +1220,10 @@ impl Cpu {
         }
         self.set_a(self.mem[sym::state]);
         self.set_a(self.reg.a & 0x7f);
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x06 {
             return;
         }
@@ -2108,6 +1941,10 @@ impl Cpu {
         if (self.reg.a as i8) < 0 {
             return;
         }
+        let _o: u8 = 0x1d;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0x1d {
             self.flags.c = false;
             let _r = (self.reg.a as u16) + (0x03) as u16 + (self.flags.c as u16);
@@ -2123,6 +1960,10 @@ impl Cpu {
         self.set_x(self.mem[sym::mobscrn]);
         if self.reg.x == 0x00 {
             self.set_a(self.mem[sym::moby]);
+            let _o: u8 = 0xd1;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a < 0xd1 {
                 return;
             }
@@ -2130,6 +1971,10 @@ impl Cpu {
             self.mem[sym::mobvel] = self.reg.a;
             return;
         }
+        let _o: u8 = 0xe2;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0xe2 {
             self.set_x(self.mem[sym::moblevel]);
             let _o: u8 = self.mem[(sym::BlockAy + 1 + self.reg.x as usize) & 0xffff];
@@ -2149,7 +1994,15 @@ impl Cpu {
                 self.mem[sym::tempscrn] = self.reg.a;
                 self.rdblock1();
                 self.mem[sym::underFF] = self.reg.a;
+                let _o: u8 = 0x00;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a != 0x00 {
+                    let _o: u8 = 0x0b;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x0b {
                         self.set_a(0x07);
                         self.addsound();
@@ -2190,6 +2043,10 @@ impl Cpu {
         self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = 0x00;
         self.set_a(0x00);
         self.set_x(self.mem[sym::BGset1]);
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x != 0x01 {
             return;
         }
@@ -2202,6 +2059,10 @@ impl Cpu {
         self.mem[sym::moblevel] = _v;
         self.set_nz(_v);
         self.set_a(self.mem[sym::moblevel]);
+        let _o: u8 = 0x03;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0x03 {
             return;
         }
@@ -2270,6 +2131,10 @@ impl Cpu {
 
     fn markmob(&mut self) {
         self.set_a(self.mem[sym::mobscrn]);
+        let _o: u8 = self.mem[sym::VisScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != self.mem[sym::VisScrn] {
             return;
         }
@@ -2303,20 +2168,36 @@ impl Cpu {
 
     fn chcrush1(&mut self) {
         self.set_a(self.mem[sym::mobscrn]);
+        let _o: u8 = self.mem[sym::CharScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == self.mem[sym::CharScrn] {
             self.set_a(self.mem[sym::mobx]);
             self.flags.c = (self.reg.a & 1) != 0;
             self.set_a(self.reg.a.wrapping_shr(1));
             self.flags.c = (self.reg.a & 1) != 0;
             self.set_a(self.reg.a.wrapping_shr(1));
+            let _o: u8 = self.mem[sym::CharBlockX];
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a == self.mem[sym::CharBlockX] {
                 self.set_a(self.mem[sym::moby]);
+                let _o: u8 = self.mem[sym::CharY];
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a < self.mem[sym::CharY] {
                     self.set_a(self.mem[sym::CharY]);
                     self.flags.c = true;
                     let _r = (self.reg.a as u16) + (!0x1e_u8) as u16 + (self.flags.c as u16);
                     self.flags.c = (_r >> 8) != 0;
                     self.set_a(_r as u8);
+                    let _o: u8 = self.mem[sym::moby];
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a < self.mem[sym::moby] {
                         self.flags.c = true;
                         return;
@@ -2388,11 +2269,19 @@ impl Cpu {
     fn ATM(&mut self) {
         self.set_a(self.mem[sym::mobscrn]);
         if self.reg.a != self.mem[sym::VisScrn] {
+            let _o: u8 = self.mem[sym::scrnBelow];
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a != self.mem[sym::scrnBelow] {
                 return;
             }
             self.set_a(self.mem[sym::moby]);
             if self.reg.a < 0xef {
+                let _o: u8 = 0x11;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a >= 0x11 {
                     return;
                 }
@@ -2404,6 +2293,10 @@ impl Cpu {
             self.mem[sym::moby] = self.reg.a;
         } else {
             self.set_a(self.mem[sym::moby]);
+            let _o: u8 = 0xd1;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a >= 0xd1 {
                 return;
             }

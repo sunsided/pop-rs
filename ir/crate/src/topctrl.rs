@@ -55,6 +55,34 @@ pub fn StartGame(cpu: &mut Cpu) {
     return;
 }
 
+pub fn ResumeGame(cpu: &mut Cpu) {
+    flipdisk(cpu);
+    cpu.set_a(0xad);
+    cpu.mem[sym::BBundID] = cpu.reg.a;
+    crate::grafix::LOADGAME(cpu);
+    cpu.set_a(cpu.mem[sym::SavLevel]);
+    if (cpu.reg.a as i8) >= 0 {
+        cpu.mem[sym::origstrength] = cpu.mem[sym::SavStrength];
+        cpu.mem[sym::FrameCount + 1] = cpu.mem[sym::SavTimer + 1];
+        cpu.mem[sym::FrameCount] = cpu.mem[sym::SavTimer];
+        cpu.mem[sym::NextTimeMsg] = cpu.mem[sym::SavNextMsg];
+        cpu.mem[sym::timerequest] = 0x01;
+        cpu.mem[sym::yellowflag] = 0x80;
+        cpu.set_a(cpu.mem[sym::SavLevel]);
+        cpu.mem[sym::level] = cpu.reg.a;
+        cpu.mem[sym::NextLevel] = cpu.reg.a;
+        RESTART(cpu);
+        return;
+    }
+    flipdisk(cpu);
+    cpu.mem[sym::BBundID] = 0xa9;
+    cpu.set_a(0x01);
+    cpu.mem[sym::level] = cpu.reg.a;
+    cpu.mem[sym::NextLevel] = cpu.reg.a;
+    RESTART(cpu);
+    return;
+}
+
 pub fn initgame(cpu: &mut Cpu) {
     cpu.mem[sym::blackflag] = 0x00;
     cpu.mem[sym::redrawflg] = 0x00;
@@ -87,7 +115,7 @@ pub fn RESTART(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::PAGE2off]);
     cpu.set_a(cpu.mem[sym::TEXTon]);
     cpu.set_x(cpu.mem[sym::level]);
-    crate::ext::LoadLevelX(cpu);
+    crate::misc::LOADLEVELX(cpu);
     crate::subs::SETINITIALS(cpu);
     crate::subs::INITIALGUARDS(cpu);
     cpu.set_a(0x00);
@@ -191,7 +219,8 @@ pub fn LoadNextLevel(cpu: &mut Cpu) {
     cpu.flags.c = cpu.reg.a >= _o;
     cpu.flags.z = cpu.reg.a == _o;
     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-    if cpu.reg.a != 0x0e {
+    if cpu.reg.a == 0x0e {
+    } else {
         cpu.set_a(0x01);
         cpu.mem[sym::timerequest] = cpu.reg.a;
     }
@@ -202,23 +231,159 @@ pub fn LoadNextLevel(cpu: &mut Cpu) {
     cpu.flags.c = cpu.reg.a >= _o;
     cpu.flags.z = cpu.reg.a == _o;
     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-    if cpu.reg.a < 0x0f {
-        let _o: u8 = 0x01;
+    if cpu.reg.a >= 0x0f {
+        cpu.set_a(cpu.mem[sym::level]);
+        cpu.mem[sym::NextLevel] = cpu.reg.a;
+        RESTART(cpu);
+        return;
+    }
+    let _o: u8 = 0x01;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a >= 0x01 {
+        cpu.set_x(0xad);
+        let _o: u8 = 0x03;
         cpu.flags.c = cpu.reg.a >= _o;
         cpu.flags.z = cpu.reg.a == _o;
         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if cpu.reg.a >= 0x01 {
-            cpu.set_x(0xad);
-            let _o: u8 = 0x03;
-            cpu.flags.c = cpu.reg.a >= _o;
-            cpu.flags.z = cpu.reg.a == _o;
-            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if cpu.reg.a < 0x03 {
-                cpu.set_x(0xa9);
+        if cpu.reg.a >= 0x03 {
+        } else {
+            cpu.set_x(0xa9);
+        }
+        let _o: u8 = cpu.mem[sym::BBundID];
+        cpu.flags.c = cpu.reg.x >= _o;
+        cpu.flags.z = cpu.reg.x == _o;
+        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.x == cpu.mem[sym::BBundID] {
+        } else {
+            cpu.mem[sym::BBundID] = cpu.reg.x;
+            flipdisk(cpu);
+        }
+        cpu.set_a(cpu.mem[sym::NextLevel]);
+        cpu.mem[sym::level] = cpu.reg.a;
+        let _o: u8 = 0x02;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x02 {
+            cpu.set_a(0x01);
+            cpu.stack.push(cpu.reg.a);
+            loop {
+                crate::grafix::CUTPRINCESS(cpu);
+                crate::gamebg::SETRECHECK0(cpu);
+                crate::gamebg::RECHECKYEL(cpu);
+                if cpu.flags.z {
+                    break;
+                }
             }
+            let _v = cpu.stack.pop().expect("pla on empty stack");
+            cpu.set_a(_v);
+            crate::subs::PLAYCUT(cpu);
+            RESTART(cpu);
+            return;
+        }
+        let _o: u8 = 0x04;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x04 {
+            cpu.set_a(0x02);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x03);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
             addsfx(cpu);
             chgmeters(cpu);
-            crate::ext::cutcheck(cpu);
+            crate::auto::CUTCHECK(cpu);
             PrepCut(cpu);
             crate::auto::CUTGUARD(cpu);
             cpu.set_a(cpu.mem[sym::level]);
@@ -233,89 +398,1278 @@ pub fn LoadNextLevel(cpu: &mut Cpu) {
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a == 0x0c {
-                        cpu.set_a(cpu.mem[sym::KidScrn]);
-                        let _o: u8 = 0x17;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
                         cpu.flags.c = cpu.reg.a >= _o;
                         cpu.flags.z = cpu.reg.a == _o;
                         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if cpu.reg.a == 0x17 {
-                            let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
-                            cpu.mem[sym::NextLevel] = _v;
-                            cpu.set_nz(_v);
-                            cpu.mem[sym::skipmessage] = 0x01;
-                            LoadNext1(cpu);
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
                             return;
                         }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
                     }
-                } else {
                     cpu.set_a(cpu.mem[sym::KidScrn]);
-                    let _o: u8 = 0x01;
+                    let _o: u8 = 0x17;
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a == 0x01 {
-                        cpu.set_a(cpu.mem[sym::KidY]);
-                        let _o: u8 = 0x14;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
                         cpu.flags.c = cpu.reg.a >= _o;
                         cpu.flags.z = cpu.reg.a == _o;
                         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if cpu.reg.a < 0x14 {
-                            cpu.set_a(0xff);
-                            cpu.mem[sym::KidY] = cpu.reg.a;
-                            let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
-                            cpu.mem[sym::NextLevel] = _v;
-                            cpu.set_nz(_v);
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
                         }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
                     }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
                 }
-            } else {
                 cpu.set_a(cpu.mem[sym::KidScrn]);
-                let _o: u8 = 0x18;
+                let _o: u8 = 0x01;
                 cpu.flags.c = cpu.reg.a >= _o;
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a == 0x18 {
-                    GOATTRACT(cpu);
-                    return;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
                 }
-            }
-            'b40: {
                 cpu.set_a(cpu.mem[sym::level]);
                 let _o: u8 = 0x0e;
                 cpu.flags.c = cpu.reg.a >= _o;
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a < 0x0e {
+                if cpu.reg.a >= 0x0e {
+                } else {
                     let _o: u8 = 0x0d;
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a >= 0x0d {
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
                         cpu.set_a(cpu.mem[sym::exitopen]);
                         if cpu.reg.a != 0x00 {
-                            break 'b40;
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
                         }
                     }
-                    crate::specialk::KEEPTIME(cpu);
                 }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
             }
-            crate::subs::SHOWTIME(cpu);
-            cpu.set_a(cpu.mem[sym::level]);
-            let _o: u8 = 0x0d;
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
             cpu.flags.c = cpu.reg.a >= _o;
             cpu.flags.z = cpu.reg.a == _o;
             cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if cpu.reg.a < 0x0d {
-                cpu.set_a(cpu.mem[sym::MinLeft]);
-                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
-                if cpu.reg.a == 0x00 {
-                    YouLose(cpu);
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
                     return;
                 }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
             }
+            GOATTRACT(cpu);
             return;
         }
+        let _o: u8 = 0x06;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x06 {
+            cpu.set_a(0x03);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x08;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x08 {
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x09;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x09 {
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x0c;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x0c {
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        RESTART(cpu);
+        return;
     }
     cpu.set_a(cpu.mem[sym::level]);
     cpu.mem[sym::NextLevel] = cpu.reg.a;
@@ -331,23 +1685,159 @@ pub fn LoadNext1(cpu: &mut Cpu) {
     cpu.flags.c = cpu.reg.a >= _o;
     cpu.flags.z = cpu.reg.a == _o;
     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-    if cpu.reg.a < 0x0f {
-        let _o: u8 = 0x01;
+    if cpu.reg.a >= 0x0f {
+        cpu.set_a(cpu.mem[sym::level]);
+        cpu.mem[sym::NextLevel] = cpu.reg.a;
+        RESTART(cpu);
+        return;
+    }
+    let _o: u8 = 0x01;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a >= 0x01 {
+        cpu.set_x(0xad);
+        let _o: u8 = 0x03;
         cpu.flags.c = cpu.reg.a >= _o;
         cpu.flags.z = cpu.reg.a == _o;
         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if cpu.reg.a >= 0x01 {
-            cpu.set_x(0xad);
-            let _o: u8 = 0x03;
-            cpu.flags.c = cpu.reg.a >= _o;
-            cpu.flags.z = cpu.reg.a == _o;
-            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if cpu.reg.a < 0x03 {
-                cpu.set_x(0xa9);
+        if cpu.reg.a >= 0x03 {
+        } else {
+            cpu.set_x(0xa9);
+        }
+        let _o: u8 = cpu.mem[sym::BBundID];
+        cpu.flags.c = cpu.reg.x >= _o;
+        cpu.flags.z = cpu.reg.x == _o;
+        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.x == cpu.mem[sym::BBundID] {
+        } else {
+            cpu.mem[sym::BBundID] = cpu.reg.x;
+            flipdisk(cpu);
+        }
+        cpu.set_a(cpu.mem[sym::NextLevel]);
+        cpu.mem[sym::level] = cpu.reg.a;
+        let _o: u8 = 0x02;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x02 {
+            cpu.set_a(0x01);
+            cpu.stack.push(cpu.reg.a);
+            loop {
+                crate::grafix::CUTPRINCESS(cpu);
+                crate::gamebg::SETRECHECK0(cpu);
+                crate::gamebg::RECHECKYEL(cpu);
+                if cpu.flags.z {
+                    break;
+                }
             }
+            let _v = cpu.stack.pop().expect("pla on empty stack");
+            cpu.set_a(_v);
+            crate::subs::PLAYCUT(cpu);
+            RESTART(cpu);
+            return;
+        }
+        let _o: u8 = 0x04;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x04 {
+            cpu.set_a(0x02);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x03);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
             addsfx(cpu);
             chgmeters(cpu);
-            crate::ext::cutcheck(cpu);
+            crate::auto::CUTCHECK(cpu);
             PrepCut(cpu);
             crate::auto::CUTGUARD(cpu);
             cpu.set_a(cpu.mem[sym::level]);
@@ -362,89 +1852,1278 @@ pub fn LoadNext1(cpu: &mut Cpu) {
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a == 0x0c {
-                        cpu.set_a(cpu.mem[sym::KidScrn]);
-                        let _o: u8 = 0x17;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
                         cpu.flags.c = cpu.reg.a >= _o;
                         cpu.flags.z = cpu.reg.a == _o;
                         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if cpu.reg.a == 0x17 {
-                            let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
-                            cpu.mem[sym::NextLevel] = _v;
-                            cpu.set_nz(_v);
-                            cpu.mem[sym::skipmessage] = 0x01;
-                            LoadNext1(cpu);
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
                             return;
                         }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
                     }
-                } else {
                     cpu.set_a(cpu.mem[sym::KidScrn]);
-                    let _o: u8 = 0x01;
+                    let _o: u8 = 0x17;
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a == 0x01 {
-                        cpu.set_a(cpu.mem[sym::KidY]);
-                        let _o: u8 = 0x14;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
                         cpu.flags.c = cpu.reg.a >= _o;
                         cpu.flags.z = cpu.reg.a == _o;
                         cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if cpu.reg.a < 0x14 {
-                            cpu.set_a(0xff);
-                            cpu.mem[sym::KidY] = cpu.reg.a;
-                            let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
-                            cpu.mem[sym::NextLevel] = _v;
-                            cpu.set_nz(_v);
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
                         }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
                     }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
                 }
-            } else {
                 cpu.set_a(cpu.mem[sym::KidScrn]);
-                let _o: u8 = 0x18;
+                let _o: u8 = 0x01;
                 cpu.flags.c = cpu.reg.a >= _o;
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a == 0x18 {
-                    GOATTRACT(cpu);
-                    return;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
                 }
-            }
-            'b38: {
                 cpu.set_a(cpu.mem[sym::level]);
                 let _o: u8 = 0x0e;
                 cpu.flags.c = cpu.reg.a >= _o;
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a < 0x0e {
+                if cpu.reg.a >= 0x0e {
+                } else {
                     let _o: u8 = 0x0d;
                     cpu.flags.c = cpu.reg.a >= _o;
                     cpu.flags.z = cpu.reg.a == _o;
                     cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a >= 0x0d {
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
                         cpu.set_a(cpu.mem[sym::exitopen]);
                         if cpu.reg.a != 0x00 {
-                            break 'b38;
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
                         }
                     }
-                    crate::specialk::KEEPTIME(cpu);
                 }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
             }
-            crate::subs::SHOWTIME(cpu);
-            cpu.set_a(cpu.mem[sym::level]);
-            let _o: u8 = 0x0d;
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
             cpu.flags.c = cpu.reg.a >= _o;
             cpu.flags.z = cpu.reg.a == _o;
             cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if cpu.reg.a < 0x0d {
-                cpu.set_a(cpu.mem[sym::MinLeft]);
-                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
-                if cpu.reg.a == 0x00 {
-                    YouLose(cpu);
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
                     return;
                 }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
             }
+            GOATTRACT(cpu);
             return;
         }
+        let _o: u8 = 0x06;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x06 {
+            cpu.set_a(0x03);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x08;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x08 {
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x09;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x09 {
+            cpu.set_a(0x04);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        let _o: u8 = 0x0c;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a == 0x0c {
+            cpu.set_a(0x05);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            cpu.set_a(0x08);
+            if cpu.reg.a != 0x00 {
+                cpu.stack.push(cpu.reg.a);
+                loop {
+                    crate::grafix::CUTPRINCESS(cpu);
+                    crate::gamebg::SETRECHECK0(cpu);
+                    crate::gamebg::RECHECKYEL(cpu);
+                    if cpu.flags.z {
+                        break;
+                    }
+                }
+                let _v = cpu.stack.pop().expect("pla on empty stack");
+                cpu.set_a(_v);
+                crate::subs::PLAYCUT(cpu);
+                RESTART(cpu);
+                return;
+            }
+            crate::mover::ANIMMOBS(cpu);
+            crate::mover::ANIMTRANS(cpu);
+            crate::misc::BONESRISE(cpu);
+            crate::misc::CHECKALERT(cpu);
+            DoKid(cpu);
+            DoShad(cpu);
+            crate::auto::CHECKSTRIKE(cpu);
+            crate::auto::CHECKSTAB(cpu);
+            addsfx(cpu);
+            chgmeters(cpu);
+            crate::auto::CUTCHECK(cpu);
+            PrepCut(cpu);
+            crate::auto::CUTGUARD(cpu);
+            cpu.set_a(cpu.mem[sym::level]);
+            if cpu.reg.a != 0x00 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x06;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x06 {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x0c {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    cpu.set_a(cpu.mem[sym::KidScrn]);
+                    let _o: u8 = 0x17;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x17 {
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0e;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0e {
+                        } else {
+                            let _o: u8 = 0x0d;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a < 0x0d {
+                                crate::specialk::KEEPTIME(cpu);
+                            } else {
+                                cpu.set_a(cpu.mem[sym::exitopen]);
+                                if cpu.reg.a != 0x00 {
+                                } else {
+                                    crate::specialk::KEEPTIME(cpu);
+                                }
+                            }
+                        }
+                        crate::subs::SHOWTIME(cpu);
+                        cpu.set_a(cpu.mem[sym::level]);
+                        let _o: u8 = 0x0d;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a >= 0x0d {
+                            return;
+                        }
+                        cpu.set_a(cpu.mem[sym::MinLeft]);
+                        cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                        if cpu.reg.a != 0x00 {
+                            return;
+                        }
+                        YouLose(cpu);
+                        return;
+                    }
+                    let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                    cpu.mem[sym::NextLevel] = _v;
+                    cpu.set_nz(_v);
+                    cpu.mem[sym::skipmessage] = 0x01;
+                    LoadNext1(cpu);
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::KidScrn]);
+                let _o: u8 = 0x01;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x01 {
+                } else {
+                    cpu.set_a(cpu.mem[sym::KidY]);
+                    let _o: u8 = 0x14;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x14 {
+                    } else {
+                        cpu.set_a(0xff);
+                        cpu.mem[sym::KidY] = cpu.reg.a;
+                        let _v = cpu.mem[sym::NextLevel].wrapping_add(1);
+                        cpu.mem[sym::NextLevel] = _v;
+                        cpu.set_nz(_v);
+                    }
+                }
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            cpu.set_a(cpu.mem[sym::KidScrn]);
+            let _o: u8 = 0x18;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x18 {
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0e;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0e {
+                } else {
+                    let _o: u8 = 0x0d;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x0d {
+                        crate::specialk::KEEPTIME(cpu);
+                    } else {
+                        cpu.set_a(cpu.mem[sym::exitopen]);
+                        if cpu.reg.a != 0x00 {
+                        } else {
+                            crate::specialk::KEEPTIME(cpu);
+                        }
+                    }
+                }
+                crate::subs::SHOWTIME(cpu);
+                cpu.set_a(cpu.mem[sym::level]);
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a >= 0x0d {
+                    return;
+                }
+                cpu.set_a(cpu.mem[sym::MinLeft]);
+                cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
+                if cpu.reg.a != 0x00 {
+                    return;
+                }
+                YouLose(cpu);
+                return;
+            }
+            GOATTRACT(cpu);
+            return;
+        }
+        RESTART(cpu);
+        return;
     }
     cpu.set_a(cpu.mem[sym::level]);
     cpu.mem[sym::NextLevel] = cpu.reg.a;
@@ -455,15 +3134,15 @@ pub fn LoadNext1(cpu: &mut Cpu) {
 pub fn NextFrame(cpu: &mut Cpu) {
     crate::mover::ANIMMOBS(cpu);
     crate::mover::ANIMTRANS(cpu);
-    crate::ext::bonesrise(cpu);
-    crate::ext::checkalert(cpu);
+    crate::misc::BONESRISE(cpu);
+    crate::misc::CHECKALERT(cpu);
     DoKid(cpu);
     DoShad(cpu);
     crate::auto::CHECKSTRIKE(cpu);
     crate::auto::CHECKSTAB(cpu);
     addsfx(cpu);
     chgmeters(cpu);
-    crate::ext::cutcheck(cpu);
+    crate::auto::CUTCHECK(cpu);
     PrepCut(cpu);
     crate::auto::CUTGUARD(cpu);
     cpu.set_a(cpu.mem[sym::level]);
@@ -547,7 +3226,7 @@ pub fn FirstFrame(cpu: &mut Cpu) {
 pub fn DoKid(cpu: &mut Cpu) {
     crate::ctrlsubs::LOADKIDWOP(cpu);
     crate::ctrl::REREADBLOCKS(cpu);
-    crate::ext::unholy(cpu);
+    crate::misc::UNHOLY(cpu);
     ctrlplayer(cpu);
     cpu.set_a(cpu.mem[sym::invert]);
     if cpu.reg.a != 0x00 {
@@ -569,7 +3248,7 @@ pub fn DoKid(cpu: &mut Cpu) {
         crate::ctrlsubs::SETUPCHAR(cpu);
         crate::ctrl::REREADBLOCKS(cpu);
         crate::ctrlsubs::GETEDGES(cpu);
-        crate::ext::firstguard(cpu);
+        crate::misc::FIRSTGUARD(cpu);
         crate::coll::CHECKBARR(cpu);
         crate::coll::COLLISIONS(cpu);
         crate::coll::CHECKGATE(cpu);
@@ -586,12 +3265,16 @@ pub fn DoKid(cpu: &mut Cpu) {
 
 pub fn DoShad(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::ShadFace]);
+    let _o: u8 = 0x56;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a == 0x56 {
         return;
     }
     crate::ctrlsubs::LOADSHADWOP(cpu);
     crate::ctrl::REREADBLOCKS(cpu);
-    crate::ext::unholy(cpu);
+    crate::misc::UNHOLY(cpu);
     crate::ctrl::SHADCTRL(cpu);
     cpu.set_a(cpu.mem[sym::CharScrn]);
     if cpu.reg.a != cpu.mem[sym::VisScrn] {
@@ -712,7 +3395,7 @@ pub fn drawbg(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::PAGE2off]);
     cpu.set_a(cpu.mem[sym::TEXTon]);
     DoSure(cpu);
-    crate::ext::markmeters(cpu);
+    crate::misc::MARKMETERS(cpu);
     return;
 }
 
@@ -798,6 +3481,10 @@ pub fn PrepCut(cpu: &mut Cpu) {
     if cpu.reg.a == 0x00 {
         return;
     }
+    let _o: u8 = cpu.mem[sym::VisScrn];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a == cpu.mem[sym::VisScrn] {
         return;
     }
@@ -854,6 +3541,10 @@ pub fn ctrlplayer(cpu: &mut Cpu) {
         deathsong(cpu);
     }
     cpu.set_a(cpu.mem[sym::CharLife]);
+    let _o: u8 = 0x04;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a >= 0x04 {
         cpu.set_a(cpu.mem[sym::level]);
         if cpu.reg.a == 0x00 {
@@ -867,29 +3558,37 @@ pub fn ctrlplayer(cpu: &mut Cpu) {
         cpu.set_a(cpu.mem[sym::MinLeft]);
         cpu.set_a(cpu.reg.a | cpu.mem[sym::SecLeft]);
         if cpu.reg.a != 0x00 {
-            cpu.set_a(cpu.mem[sym::message]);
-            if cpu.reg.a == 0x02 {
-                cpu.set_a(cpu.mem[sym::msgtimer]);
-                if cpu.reg.a == 0x00 {
-                    cpu.mem[sym::message] = 0x02;
-                    cpu.set_a(0xff);
-                    cpu.mem[sym::msgtimer] = cpu.reg.a;
+            'b14: {
+                cpu.set_a(cpu.mem[sym::message]);
+                let _o: u8 = 0x02;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a == 0x02 {
+                    cpu.set_a(cpu.mem[sym::msgtimer]);
+                    if cpu.reg.a != 0x00 {
+                        break 'b14;
+                    }
                 }
-                if cpu.reg.a == 0x01 {
-                    GOATTRACT(cpu);
-                    return;
-                }
-                cpu.set_a(cpu.mem[sym::BTN0]);
-                cpu.set_a(cpu.reg.a | cpu.mem[sym::BTN1]);
-                if (cpu.reg.a as i8) >= 0 {
-                    return;
-                }
-                RESTART(cpu);
+                cpu.set_a(0x02);
+                cpu.mem[sym::message] = cpu.reg.a;
+                cpu.set_a(0xff);
+                cpu.mem[sym::msgtimer] = cpu.reg.a;
+            }
+            let _o: u8 = 0x01;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a == 0x01 {
+                GOATTRACT(cpu);
                 return;
             }
-            cpu.set_a(0x02);
-            cpu.set_x(0xff);
-            crate::specialk::CUESONG(cpu);
+            cpu.set_a(cpu.mem[sym::BTN0]);
+            cpu.set_a(cpu.reg.a | cpu.mem[sym::BTN1]);
+            if (cpu.reg.a as i8) >= 0 {
+                return;
+            }
+            RESTART(cpu);
             return;
         }
         YouLose(cpu);
@@ -940,11 +3639,25 @@ pub fn kill0(cpu: &mut Cpu) {
     cpu.set_a(0x05);
     crate::specialk::ADDSOUND(cpu);
     cpu.set_a(0x64);
-    crate::ext::decstr(cpu);
+    crate::misc::DECSTR(cpu);
     cpu.mem[sym::msgtimer] = 0x00;
     cpu.mem[sym::CharLife] = 0x00;
     cpu.set_a(0xb9);
     cpu.mem[sym::CharPosn] = cpu.reg.a;
+    return;
+}
+
+#[doc(alias = "goattract")]
+pub fn GOATTRACT(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::BBundID]);
+    if cpu.reg.a == 0xa9 {
+        crate::grafix::ATTRACTMODE(cpu);
+        return;
+    }
+    flipdisk(cpu);
+    cpu.set_a(0xa9);
+    cpu.mem[sym::BBundID] = cpu.reg.a;
+    crate::grafix::ATTRACTMODE(cpu);
     return;
 }
 
@@ -972,13 +3685,13 @@ pub fn shakeloose(cpu: &mut Cpu) {
 pub fn checkmeters(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::ChgKidStr]);
     if cpu.reg.a != 0x00 {
-        crate::ext::MarkKidMeter(cpu);
+        crate::misc::MARKKIDMETER(cpu);
     }
     cpu.set_a(cpu.mem[sym::ChgOppStr]);
     if cpu.reg.a == 0x00 {
         return;
     }
-    crate::ext::MarkOppMeter(cpu);
+    crate::misc::MARKOPPMETER(cpu);
     return;
 }
 
@@ -1060,219 +3773,6 @@ pub fn entrance(cpu: &mut Cpu) {
         crate::mover::CLOSEEXIT(cpu);
         return;
     }
-}
-
-pub fn addsfx(cpu: &mut Cpu) {
-    cpu.set_a(0xa7);  // blocked strike
-    if cpu.reg.a == cpu.mem[sym::KidPosn] {
-        cpu.set_a(0x11);
-        if cpu.reg.a != 0x00 {
-            crate::specialk::ADDSOUND(cpu);
-            return;
-        }
-    }
-    if cpu.reg.a != cpu.mem[sym::ShadPosn] {
-        return;
-    }
-    cpu.set_a(0x12);
-    crate::specialk::ADDSOUND(cpu);
-    return;
-}
-
-pub fn dispmsg(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::msgtimer]);
-    if cpu.reg.a == 0x00 {
-        return;
-    }
-    let _v = cpu.mem[sym::msgtimer].wrapping_sub(1);
-    cpu.mem[sym::msgtimer] = _v;
-    cpu.set_nz(_v);
-    cpu.set_a(cpu.mem[sym::KidLife]);
-    if (cpu.reg.a as i8) < 0 {
-        cpu.set_a(cpu.mem[sym::msgtimer]);
-        if cpu.reg.a >= 0x12 {
-            return;
-        }
-        cpu.set_a(cpu.mem[sym::message]);
-        if cpu.reg.a != 0x01 {
-            if cpu.reg.a != 0x03 {
-                return;
-            }
-            crate::gamebg::TIMELEFTMSG(cpu);
-            return;
-        }
-        crate::gamebg::PRINTLEVEL(cpu);
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::msgtimer]);
-    if cpu.reg.a < 0x0f {
-        return;
-    }
-    if cpu.reg.a >= 0x5f {
-        crate::gamebg::CONTINUEMSG(cpu);
-        return;
-    }
-    cpu.set_a(cpu.reg.a & 0x07);
-    if cpu.reg.a >= 0x03 {
-        return;
-    }
-    if cpu.reg.a != 0x02 {
-        crate::gamebg::CONTINUEMSG(cpu);
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::soundon]);
-    if cpu.reg.a == 0x00 {
-        crate::grafix::GTONE(cpu);
-    }
-    cpu.set_a(0x10);
-    crate::specialk::ADDSOUND(cpu);
-    crate::gamebg::CONTINUEMSG(cpu);
-    return;
-}
-
-pub fn showtext(cpu: &mut Cpu) {
-    crate::grafix::VBLANK(cpu);
-    cpu.set_a(cpu.mem[sym::PAGE2off]);
-    cpu.set_a(cpu.mem[sym::TEXTon]);
-    return;
-}
-
-pub fn static_3f(cpu: &mut Cpu) {
-    match cpu.reg.a {
-        0x00 | 0x0f | 0xe5 | 0x6d | 0xab | 0xa6 | 0xb9 | 0xb1 | 0xb2 => {
-            cpu.set_a(0x00);
-            return;
-        }
-        _ => {}
-    }
-    cpu.set_a(0x01);
-    return;
-}
-
-pub fn cold_3f(cpu: &mut Cpu) {
-    match cpu.reg.a {
-        0xb9 | 0xb1 | 0xb2 => {
-            cpu.set_a(0x00);
-            return;
-        }
-        _ => {}
-    }
-    cpu.set_a(0x01);
-    return;
-}
-
-pub fn clearjoy(cpu: &mut Cpu) {
-    crate::specialk::LOADSELECT(cpu);
-    cpu.set_a(0x00);
-    cpu.mem[sym::clrF] = cpu.reg.a;
-    cpu.mem[sym::clrB] = cpu.reg.a;
-    cpu.mem[sym::clrU] = cpu.reg.a;
-    cpu.mem[sym::clrD] = cpu.reg.a;
-    crate::specialk::SAVESELECT(cpu);
-    return;
-}
-
-pub fn misctimers(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::mergetimer]);
-    if cpu.reg.a != 0x00 {
-        if !cpu.flags.n {
-            let _v = cpu.mem[sym::mergetimer].wrapping_sub(1);
-            cpu.mem[sym::mergetimer] = _v;
-            cpu.set_nz(_v);
-            if cpu.flags.z {
-                let _v = cpu.mem[sym::mergetimer].wrapping_sub(1);
-                cpu.mem[sym::mergetimer] = _v;
-                cpu.set_nz(_v);
-            }
-        }
-    }
-    'b11: {
-        cpu.set_a(cpu.mem[sym::level]);
-        if cpu.reg.a == 0x08 {
-            cpu.set_a(cpu.mem[sym::CharScrn]);
-            if cpu.reg.a == 0x10 {
-                cpu.set_a(cpu.mem[sym::exitopen]);
-                if cpu.reg.a != 0x00 {
-                    let _o: u8 = 0x96;
-                    cpu.flags.c = cpu.reg.a >= _o;
-                    cpu.flags.z = cpu.reg.a == _o;
-                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.a >= 0x96 {
-                        if !cpu.flags.z {
-                            break 'b11;
-                        } else {
-                            crate::ext::mouserescue(cpu);
-                        }
-                    }
-                    let _v = cpu.mem[sym::exitopen].wrapping_add(1);
-                    cpu.mem[sym::exitopen] = _v;
-                    cpu.set_nz(_v);
-                }
-            }
-        }
-    }
-    return;
-}
-
-pub fn wtlessflash(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::weightless]);
-    if cpu.reg.a == 0x00 {
-        return;
-    }
-    cpu.set_x(0x00);
-    cpu.flags.c = true;
-    let _r = (cpu.reg.a as u16) + (!0x01_u8) as u16 + (cpu.flags.c as u16);
-    cpu.flags.c = (_r >> 8) != 0;
-    cpu.set_a(_r as u8);
-    cpu.mem[sym::weightless] = cpu.reg.a;
-    if !cpu.flags.z {
-        cpu.set_x(0xff);
-        if cpu.reg.a < 0x0f {
-            cpu.set_a(cpu.mem[sym::vibes]);
-            cpu.set_a(cpu.reg.a ^ 0xff);
-            cpu.set_x(cpu.reg.a);
-        }
-    }
-    cpu.mem[sym::vibes] = cpu.reg.x;
-    return;
-}
-
-pub fn yellowcheck(cpu: &mut Cpu) {
-    if cpu.reg.a != 0x02 {
-        return;
-    }
-    showtext(cpu);
-    cpu.set_x(0x0a);
-    crate::gamebg::YELLOW(cpu);
-    return;
-}
-
-pub fn ResumeGame(cpu: &mut Cpu) {
-    flipdisk(cpu);
-    cpu.set_a(0xad);
-    cpu.mem[sym::BBundID] = cpu.reg.a;
-    crate::grafix::LOADGAME(cpu);
-    cpu.set_a(cpu.mem[sym::SavLevel]);
-    if (cpu.reg.a as i8) >= 0 {
-        cpu.mem[sym::origstrength] = cpu.mem[sym::SavStrength];
-        cpu.mem[sym::FrameCount + 1] = cpu.mem[sym::SavTimer + 1];
-        cpu.mem[sym::FrameCount] = cpu.mem[sym::SavTimer];
-        cpu.mem[sym::NextTimeMsg] = cpu.mem[sym::SavNextMsg];
-        cpu.mem[sym::timerequest] = 0x01;
-        cpu.mem[sym::yellowflag] = 0x80;
-        cpu.set_a(cpu.mem[sym::SavLevel]);
-        cpu.mem[sym::level] = cpu.reg.a;
-        cpu.mem[sym::NextLevel] = cpu.reg.a;
-        RESTART(cpu);
-        return;
-    }
-    flipdisk(cpu);
-    cpu.mem[sym::BBundID] = 0xa9;
-    cpu.set_a(0x01);
-    cpu.mem[sym::level] = cpu.reg.a;
-    cpu.mem[sym::NextLevel] = cpu.reg.a;
-    RESTART(cpu);
-    return;
 }
 
 pub fn songcues(cpu: &mut Cpu) {
@@ -1792,37 +4292,295 @@ pub fn songcues(cpu: &mut Cpu) {
     return;
 }
 
+pub fn addsfx(cpu: &mut Cpu) {
+    cpu.set_a(0xa7);  // blocked strike
+    if cpu.reg.a == cpu.mem[sym::KidPosn] {
+        cpu.set_a(0x11);
+        if cpu.reg.a != 0x00 {
+            crate::specialk::ADDSOUND(cpu);
+            return;
+        }
+    }
+    let _o: u8 = cpu.mem[sym::ShadPosn];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != cpu.mem[sym::ShadPosn] {
+        return;
+    }
+    cpu.set_a(0x12);
+    crate::specialk::ADDSOUND(cpu);
+    return;
+}
+
+pub fn dispmsg(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::msgtimer]);
+    if cpu.reg.a == 0x00 {
+        return;
+    }
+    let _v = cpu.mem[sym::msgtimer].wrapping_sub(1);
+    cpu.mem[sym::msgtimer] = _v;
+    cpu.set_nz(_v);
+    cpu.set_a(cpu.mem[sym::KidLife]);
+    if (cpu.reg.a as i8) < 0 {
+        cpu.set_a(cpu.mem[sym::msgtimer]);
+        if cpu.reg.a >= 0x12 {
+            return;
+        }
+        cpu.set_a(cpu.mem[sym::message]);
+        if cpu.reg.a != 0x01 {
+            if cpu.reg.a != 0x03 {
+                return;
+            }
+            crate::gamebg::TIMELEFTMSG(cpu);
+            return;
+        }
+        crate::gamebg::PRINTLEVEL(cpu);
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::msgtimer]);
+    if cpu.reg.a < 0x0f {
+        return;
+    }
+    if cpu.reg.a >= 0x5f {
+        crate::gamebg::CONTINUEMSG(cpu);
+        return;
+    }
+    cpu.set_a(cpu.reg.a & 0x07);
+    if cpu.reg.a >= 0x03 {
+        return;
+    }
+    if cpu.reg.a != 0x02 {
+        crate::gamebg::CONTINUEMSG(cpu);
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::soundon]);
+    if cpu.reg.a == 0x00 {
+        crate::grafix::GTONE(cpu);
+    }
+    cpu.set_a(0x10);
+    crate::specialk::ADDSOUND(cpu);
+    crate::gamebg::CONTINUEMSG(cpu);
+    return;
+}
+
 pub fn flipdisk(cpu: &mut Cpu) {
     cpu.set_a(0x01);
     cpu.mem[sym::purpleflag] = cpu.reg.a;
     return;
 }
 
-#[doc(alias = "goattract")]
-pub fn GOATTRACT(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::BBundID]);
-    if cpu.reg.a == 0xa9 {
-        crate::grafix::ATTRACTMODE(cpu);
+pub fn showtext(cpu: &mut Cpu) {
+    crate::grafix::VBLANK(cpu);
+    cpu.set_a(cpu.mem[sym::PAGE2off]);
+    cpu.set_a(cpu.mem[sym::TEXTon]);
+    return;
+}
+
+pub fn static_3f(cpu: &mut Cpu) {
+    let _o: u8 = 0x00;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x00 {
+        let _o: u8 = 0x0f;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a != 0x0f {
+            let _o: u8 = 0xe5;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0xe5 {
+                let _o: u8 = 0x6d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x6d {
+                    let _o: u8 = 0xab;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0xab {
+                        let _o: u8 = 0xa6;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a != 0xa6 {
+                            let _o: u8 = 0xb9;
+                            cpu.flags.c = cpu.reg.a >= _o;
+                            cpu.flags.z = cpu.reg.a == _o;
+                            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.a != 0xb9 {
+                                let _o: u8 = 0xb1;
+                                cpu.flags.c = cpu.reg.a >= _o;
+                                cpu.flags.z = cpu.reg.a == _o;
+                                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if cpu.reg.a != 0xb1 {
+                                    let _o: u8 = 0xb2;
+                                    cpu.flags.c = cpu.reg.a >= _o;
+                                    cpu.flags.z = cpu.reg.a == _o;
+                                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                    if cpu.reg.a != 0xb2 {
+                                        cpu.set_a(0x01);
+                                        return;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    cpu.set_a(0x00);
+    return;
+}
+
+pub fn cold_3f(cpu: &mut Cpu) {
+    let _o: u8 = 0xb9;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0xb9 {
+        let _o: u8 = 0xb1;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a != 0xb1 {
+            let _o: u8 = 0xb2;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0xb2 {
+                cpu.set_a(0x01);
+                return;
+            }
+        }
+    }
+    cpu.set_a(0x00);
+    return;
+}
+
+pub fn clearjoy(cpu: &mut Cpu) {
+    crate::specialk::LOADSELECT(cpu);
+    cpu.set_a(0x00);
+    cpu.mem[sym::clrF] = cpu.reg.a;
+    cpu.mem[sym::clrB] = cpu.reg.a;
+    cpu.mem[sym::clrU] = cpu.reg.a;
+    cpu.mem[sym::clrD] = cpu.reg.a;
+    crate::specialk::SAVESELECT(cpu);
+    return;
+}
+
+pub fn misctimers(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::mergetimer]);
+    if cpu.reg.a != 0x00 {
+        if !cpu.flags.n {
+            let _v = cpu.mem[sym::mergetimer].wrapping_sub(1);
+            cpu.mem[sym::mergetimer] = _v;
+            cpu.set_nz(_v);
+            if cpu.flags.z {
+                let _v = cpu.mem[sym::mergetimer].wrapping_sub(1);
+                cpu.mem[sym::mergetimer] = _v;
+                cpu.set_nz(_v);
+            }
+        }
+    }
+    'b11: {
+        cpu.set_a(cpu.mem[sym::level]);
+        if cpu.reg.a == 0x08 {
+            cpu.set_a(cpu.mem[sym::CharScrn]);
+            if cpu.reg.a == 0x10 {
+                cpu.set_a(cpu.mem[sym::exitopen]);
+                if cpu.reg.a != 0x00 {
+                    let _o: u8 = 0x96;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a >= 0x96 {
+                        if !cpu.flags.z {
+                            break 'b11;
+                        } else {
+                            crate::misc::MOUSERESCUE(cpu);
+                        }
+                    }
+                    let _v = cpu.mem[sym::exitopen].wrapping_add(1);
+                    cpu.mem[sym::exitopen] = _v;
+                    cpu.set_nz(_v);
+                }
+            }
+        }
+    }
+    return;
+}
+
+pub fn wtlessflash(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::weightless]);
+    if cpu.reg.a == 0x00 {
         return;
     }
-    flipdisk(cpu);
-    cpu.set_a(0xa9);
-    cpu.mem[sym::BBundID] = cpu.reg.a;
-    crate::grafix::ATTRACTMODE(cpu);
+    cpu.set_x(0x00);
+    cpu.flags.c = true;
+    let _r = (cpu.reg.a as u16) + (!0x01_u8) as u16 + (cpu.flags.c as u16);
+    cpu.flags.c = (_r >> 8) != 0;
+    cpu.set_a(_r as u8);
+    cpu.mem[sym::weightless] = cpu.reg.a;
+    if !cpu.flags.z {
+        cpu.set_x(0xff);
+        if cpu.reg.a < 0x0f {
+            cpu.set_a(cpu.mem[sym::vibes]);
+            cpu.set_a(cpu.reg.a ^ 0xff);
+            cpu.set_x(cpu.reg.a);
+        }
+    }
+    cpu.mem[sym::vibes] = cpu.reg.x;
+    return;
+}
+
+pub fn yellowcheck(cpu: &mut Cpu) {
+    if cpu.reg.a != 0x02 {
+        return;
+    }
+    showtext(cpu);
+    cpu.set_x(0x0a);
+    crate::gamebg::YELLOW(cpu);
+    return;
+}
+
+pub fn develpatch(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::redrawflg]);
+    if cpu.reg.a == 0x00 {
+        return;
+    }
+    let _v = cpu.mem[sym::redrawflg].wrapping_sub(1);
+    cpu.mem[sym::redrawflg] = _v;
+    cpu.set_nz(_v);
+    crate::misc::MARKMETERS(cpu);
+    crate::frameadv::SURE(cpu);
     return;
 }
 
 pub fn _3areflection(cpu: &mut Cpu) {
-    crate::ext::reflection(cpu);
+    crate::misc::REFLECTION(cpu);
     return;
 }
 
 pub fn _3ashadowman(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::ShadFace]);
+    let _o: u8 = 0x56;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a == 0x56 {
         return;
     }
     cpu.set_a(cpu.mem[sym::ShadScrn]);
+    let _o: u8 = cpu.mem[sym::VisScrn];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a != cpu.mem[sym::VisScrn] {
         return;
     }
@@ -1842,6 +4600,10 @@ pub fn _3akid(cpu: &mut Cpu) {
     if cpu.reg.a == 0x00 {
         return;
     }
+    let _o: u8 = cpu.mem[sym::VisScrn];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a != cpu.mem[sym::VisScrn] {
         return;
     }
@@ -1853,18 +4615,5 @@ pub fn _3akid(cpu: &mut Cpu) {
     }
     crate::gamebg::SETUPCOMIX(cpu);
     crate::ctrlsubs::SETUPSWORD(cpu);
-    return;
-}
-
-pub fn develpatch(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::redrawflg]);
-    if cpu.reg.a == 0x00 {
-        return;
-    }
-    let _v = cpu.mem[sym::redrawflg].wrapping_sub(1);
-    cpu.mem[sym::redrawflg] = _v;
-    cpu.set_nz(_v);
-    crate::ext::markmeters(cpu);
-    crate::frameadv::SURE(cpu);
     return;
 }

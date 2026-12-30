@@ -54,9 +54,9 @@ ShadowProg:
   if a != #0x04 goto :0  ; AUTO.S:229
   tail_call ShadLevel4                ; AUTO.S:230
 :0:
-  if a != #0x05 goto :1  ; AUTO.S:233
+  if a != #0x05 goto :1_2  ; AUTO.S:233
   tail_call ShadLevel5                ; AUTO.S:234
-:1:
+:1_2:
   if a != #0x06 goto :2  ; AUTO.S:237
   tail_call ShadLevel6                ; AUTO.S:238
 :2:
@@ -83,18 +83,6 @@ fn ShadowProg {
 :3:
 ]rts:
   return                           ; AUTO.S:244
-}
-
-fn SkelProg {
-  a = #0x02                  ; AUTO.S:434
-  *CharSword@0x004e = a            ; AUTO.S:435
-  tail_call GuardProg                ; AUTO.S:436
-}
-
-fn VizierProg {
-  tail_call GuardProg                ; AUTO.S:442
-KidProg:
-  tail_call GuardProg                ; AUTO.S:450
 }
 
 fn ShadLevel6 {
@@ -157,10 +145,12 @@ fn ShadLevel4 {
 
 fn FinalShad {
   a = *CharScrn@0x004b        ; AUTO.S:325
+  cmp a, #swordscrn              ; AUTO.S:326
   if a != #swordscrn goto :cont  ; AUTO.S:327
   a = *shadowaction@0x0217        ; AUTO.S:328
   if a != #0x00 goto :cont  ; AUTO.S:329
   a = *OpX@0x039d        ; AUTO.S:330
+  cmp a, #0x96              ; AUTO.S:331
   if a >= #0x96 goto :hold  ; AUTO.S:332
   a = #0x01                  ; AUTO.S:334
   *shadowaction@0x0217 = a            ; AUTO.S:335
@@ -173,17 +163,22 @@ fn FinalShad {
   return                           ; AUTO.S:341
 :cont:
   a = *CharSword@0x004e        ; AUTO.S:345
+  cmp a, #0x02              ; AUTO.S:346
   if a >= #0x02 goto :fight  ; AUTO.S:347
   a = *OpSword@0x03aa        ; AUTO.S:348
+  cmp a, #0x02              ; AUTO.S:349
   if a >= #0x02 goto :hostile  ; AUTO.S:350
   a = *offguard@0x008a        ; AUTO.S:351
   if a != #0x00 goto :face  ; AUTO.S:352
 :hostile:
   a = *EnemyAlert@0x00d1        ; AUTO.S:354
+  cmp a, #0x02              ; AUTO.S:355
   if a < #0x02 goto :2  ; AUTO.S:356
   call getopdist                  ; AUTO.S:357
+  cmp a, #swordthres              ; AUTO.S:358
   if a >= #swordthres goto :2  ; AUTO.S:359
   a = *CharPosn@0x0040        ; AUTO.S:361
+  cmp a, #0x0f              ; AUTO.S:362
   if a != #0x0f goto ]rts  ; AUTO.S:363
   tail_call DoEngarde                ; AUTO.S:364
 :2:
@@ -202,11 +197,16 @@ fn FinalShad {
   call getopdist                  ; AUTO.S:385
   if mi goto :merge       ; AUTO.S:386
   a = *EnemyAlert@0x00d1        ; AUTO.S:388
+  cmp a, #0x02              ; AUTO.S:389
   if a != #0x02 goto :wait  ; AUTO.S:390
   a = *OpPosn@0x039c        ; AUTO.S:391
+  cmp a, #0x03              ; AUTO.S:392
   if a < #0x03 goto :wait  ; AUTO.S:393
+  cmp a, #0x0f              ; AUTO.S:394
   if a < #0x0f goto :go  ; AUTO.S:395
+  cmp a, #0x7f              ; AUTO.S:396
   if a < #0x7f goto :wait  ; AUTO.S:397
+  cmp a, #0x85              ; AUTO.S:398
   if a >= #0x85 goto :wait  ; AUTO.S:399
 :go:
   tail_call DoFwd                ; AUTO.S:404
@@ -226,8 +226,20 @@ fn FinalShad {
   call SaveKid                  ; AUTO.S:425
   tail_call VanishChar                ; AUTO.S:426
 :wait:
-]rts:
+]rts_2:
   return                           ; AUTO.S:428
+}
+
+fn SkelProg {
+  a = #0x02                  ; AUTO.S:434
+  *CharSword@0x004e = a            ; AUTO.S:435
+  tail_call GuardProg                ; AUTO.S:436
+}
+
+fn VizierProg {
+  tail_call GuardProg                ; AUTO.S:442
+KidProg:
+  tail_call GuardProg                ; AUTO.S:450
 }
 
 fn KidProg {
@@ -370,7 +382,9 @@ fn EnGarde {
 
 fn FollowKid {
   a = *OpAction@0x03a2        ; AUTO.S:639
+  cmp a, #0x02              ; AUTO.S:640
   if a == #0x02 goto :hanging  ; AUTO.S:641
+  cmp a, #0x06              ; AUTO.S:642
   if a == #0x06 goto :hanging  ; AUTO.S:643
   call getinfront                  ; AUTO.S:645
   *ztemp@0x00e9 = a            ; AUTO.S:646
@@ -408,6 +422,7 @@ fn FollowKid {
 
 fn InRange {
   a = *OpSword@0x03aa        ; AUTO.S:695
+  cmp a, #0x02              ; AUTO.S:696
   if a == #0x02 goto :fight  ; AUTO.S:697
   a = *refract@0x00a1        ; AUTO.S:701
   if a != #0x00 goto ]rts  ; AUTO.S:702
@@ -479,7 +494,9 @@ fn MaybeBlock {
 
 fn MaybeStrike {
   x = *OpPosn@0x039c        ; AUTO.S:798
+  cmp x, #0xa9              ; AUTO.S:799
   if x == #0xa9 goto ]rts  ; AUTO.S:800
+  cmp x, #0x97              ; AUTO.S:801
   if x == #0x97 goto ]rts  ; AUTO.S:802
   x = *CharPosn@0x0040        ; AUTO.S:804
   if x == #0xa1 goto :restrike  ; AUTO.S:806
@@ -581,6 +598,7 @@ fn CHECKSTRIKE {
   a = *KidPosn@0x0050        ; AUTO.S:915
   if a == #0x00 goto ]rts  ; AUTO.S:916
   if a < #0xdb goto :noclimb  ; AUTO.S:918
+  cmp a, #0xe5              ; AUTO.S:919
   if a < #0xe5 goto ]rts  ; AUTO.S:920
 :noclimb:
   call LoadShadwOp                  ; AUTO.S:922
@@ -761,21 +779,21 @@ CUTCHECK:
   a = *CUTTIMER@0x0028        ; AUTO.S:1231
   if a == #0x00 goto :ok  ; AUTO.S:1232
   *CUTTIMER@0x0028 -= 1                         ; AUTO.S:1234
-]rts:
+]rts_2:
   return                           ; AUTO.S:1235
 :ok:
   call LoadKid                  ; AUTO.S:1238
   call setupchar                  ; AUTO.S:1239
   call getedges                  ; AUTO.S:1240
   call cutchar                  ; AUTO.S:1241
-  if mi goto ]rts       ; AUTO.S:1242
+  if mi goto ]rts_2       ; AUTO.S:1242
   *]cutdir@0x00ec = a            ; AUTO.S:1243
   call SaveKid                  ; AUTO.S:1245
   a = *CharScrn@0x004b        ; AUTO.S:1247
   *cutscrn@0x00a6 = a            ; AUTO.S:1248
   a = *ShadFace@0x0063        ; AUTO.S:1250
   cmp a, #0x56              ; AUTO.S:1251
-  if a == #0x56 goto ]rts  ; AUTO.S:1252
+  if a == #0x56 goto ]rts_2  ; AUTO.S:1252
   a = *ShadLife@0x006f        ; AUTO.S:1261
   if a >=0 goto :update  ; AUTO.S:1262
   a = *ShadSword@0x006e        ; AUTO.S:1264
@@ -793,13 +811,13 @@ CUTCHECK:
   cmp a, #0x01              ; AUTO.S:1283
   if a == #0x01 goto :right  ; AUTO.S:1284
   cmp a, #0x02              ; AUTO.S:1285
-  if a == #0x02 goto :up  ; AUTO.S:1286
-:down:
+  if a == #0x02 goto :up_2  ; AUTO.S:1286
+:down_2:
   a = *ShadBlockY@0x0065        ; AUTO.S:1288
   cmp a, #0x03              ; AUTO.S:1289
   if a >= #0x03 goto :transfer  ; AUTO.S:1290
   if cc goto :update       ; AUTO.S:1291
-:up:
+:up_2:
   a = *ShadBlockY@0x0065        ; AUTO.S:1293
   if a <0 goto :transfer  ; AUTO.S:1294
   if pl goto :update       ; AUTO.S:1295
@@ -818,7 +836,7 @@ CUTCHECK:
   tail_call updateguard                ; AUTO.S:1312
 }
 
-fn :endpb  (aka CUTCHECK) {
+fn CUTCHECK  (aka :endpb) {
   a = *CUTTIMER@0x0028        ; AUTO.S:1231
   if a == #0x00 goto :ok  ; AUTO.S:1232
   *CUTTIMER@0x0028 -= 1                         ; AUTO.S:1234
@@ -895,9 +913,12 @@ fn transferguard {
 
 fn updateguard {
   a = *ShadFace@0x0063        ; AUTO.S:1344
+  cmp a, #0x56              ; AUTO.S:1345
   if a == #0x56 goto ]rts  ; AUTO.S:1346
   a = *ShadID@0x006d        ; AUTO.S:1347
+  cmp a, #0x01              ; AUTO.S:1348
   if a == #0x01 goto ]rts  ; AUTO.S:1349
+  cmp a, #0x18              ; AUTO.S:1350
   if a == #0x18 goto ]rts  ; AUTO.S:1351
 :gd:
   a = #0x00                  ; AUTO.S:1353
@@ -1089,9 +1110,11 @@ fn infinity {
 
 fn milestone3 {
   a = *level@0x03f4        ; AUTO.S:1590
+  cmp a, #0x03              ; AUTO.S:1591
   if a != #0x03 goto ]rts  ; AUTO.S:1592
   a = #0x07                  ; AUTO.S:1593
 ]mcheck:
+  cmp a, *CharScrn@0x004b    ; AUTO.S:1594
   if a != *CharScrn@0x004b goto ]rts  ; AUTO.S:1595
   a = #0x01                  ; AUTO.S:1596
   *milestone@0x0212 = a            ; AUTO.S:1597
@@ -1104,8 +1127,10 @@ fn milestone3 {
 
 fn stealsword {
   a = *level@0x03f4        ; AUTO.S:1606
+  cmp a, #0x0c              ; AUTO.S:1607
   if a != #0x0c goto ]rts  ; AUTO.S:1608
   a = *CharScrn@0x004b        ; AUTO.S:1609
+  cmp a, #0x12              ; AUTO.S:1610
   if a != #0x12 goto ]rts  ; AUTO.S:1611
   a = #swordscrn                  ; AUTO.S:1612
   x = #swordx                  ; AUTO.S:1613
@@ -1120,10 +1145,12 @@ fn stealsword {
 
 fn jaffmusic {
   a = *level@0x03f4        ; AUTO.S:1624
+  cmp a, #0x0d              ; AUTO.S:1625
   if a != #0x0d goto ]rts  ; AUTO.S:1626
   a = *exitopen@0x0086        ; AUTO.S:1627
   if a != #0x00 goto ]rts  ; AUTO.S:1628
   a = *CharScrn@0x004b        ; AUTO.S:1629
+  cmp a, #0x03              ; AUTO.S:1630
   if a != #0x03 goto ]rts  ; AUTO.S:1631
   a = #s_Jaffar                  ; AUTO.S:1632
   x = #0x19                  ; AUTO.S:1633
@@ -1135,12 +1162,16 @@ fn jaffmusic {
 fn mirrmusic {
   a = *exitopen@0x0086        ; AUTO.S:1640
   if a == #0x00 goto :no4  ; AUTO.S:1641
+  cmp a, #0x4d              ; AUTO.S:1642
   if a == #0x4d goto :no4  ; AUTO.S:1643
   a = *level@0x03f4        ; AUTO.S:1644
+  cmp a, #0x04              ; AUTO.S:1645
   if a != #0x04 goto :no4  ; AUTO.S:1646
   a = *CharBlockY@0x0045        ; AUTO.S:1647
+  cmp a, #miry              ; AUTO.S:1648
   if a != #miry goto :no4  ; AUTO.S:1649
   a = *CharScrn@0x004b        ; AUTO.S:1650
+  cmp a, #0x0b              ; AUTO.S:1651
   if a != #0x0b goto :no4  ; AUTO.S:1652
   a = #s_Danger                  ; AUTO.S:1653
   x = #0x32                  ; AUTO.S:1654
@@ -1319,7 +1350,7 @@ AddNormalGd:
 :4:
   *CharID@0x004d = a            ; AUTO.S:1863
   a = *(GdStartSeqH-1@0xbfbe + x)   ; AUTO.S:1865
-  if a != #0x00 goto :1  ; AUTO.S:1866
+  if a != #0x00 goto :1_2  ; AUTO.S:1866
   a = *CharID@0x004d        ; AUTO.S:1868
   cmp a, #0x04              ; AUTO.S:1869
   if a != #0x04 goto :5  ; AUTO.S:1870
@@ -1334,7 +1365,7 @@ AddNormalGd:
 :6:
   call jumpseq                  ; AUTO.S:1878
   goto :2                ; AUTO.S:1879
-:1:
+:1_2:
   *CharSeq+1@0x004a = a            ; AUTO.S:1881
   a = *(GdStartSeqL-1@0xbf8e + x)   ; AUTO.S:1882
   *CharSeq@0x0049 = a            ; AUTO.S:1883
@@ -1381,9 +1412,10 @@ AddNormalGd:
   tail_call SaveShad                ; AUTO.S:1936
 }
 
-fn :not5  (aka AddNormalGd) {
+fn AddNormalGd  (aka :not5) {
   x = *VisScrn@0x00cb        ; AUTO.S:1831
   a = *(GdStartBlock-1@0xbf46 + x)   ; AUTO.S:1832
+  cmp a, #0x1e              ; AUTO.S:1833
   if a >= #0x1e goto ]rts  ; AUTO.S:1834
   *CharScrn@0x004b = x            ; AUTO.S:1838
   call unindex                  ; AUTO.S:1840

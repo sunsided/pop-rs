@@ -20,7 +20,7 @@ fn FIRSTBOOT {
   tail_call AttractLoop                ; MASTER.S:227
 }
 
-fn loadmusic1 {
+fn RELOAD  (aka loadmusic1) {
   call setmain                  ; MASTER.S:255
   a = #0x22                  ; MASTER.S:256
   *track@0x00fe = a            ; MASTER.S:257
@@ -557,9 +557,6 @@ fn pauseNI  (aka :loop) {
   if ne goto :loop       ; MASTER.S:988
 ]rts:
   return                           ; MASTER.S:989
-:loop:
-  a = *$c000@0xc000        ; MASTER.S:676
-  if pl goto :loop       ; MASTER.S:677
 }
 
 fn StartGame? {
@@ -592,7 +589,7 @@ DOSTARTGAME:
   return                           ; MASTER.S:989
 }
 
-fn :3  (aka DOSTARTGAME) {
+fn DOSTARTGAME  (aka :3) {
   call blackout                  ; MASTER.S:1021
 :1:
   call LoadStage3                  ; MASTER.S:1025
@@ -869,7 +866,7 @@ fn PlaySongI {
 :pause:
   a = x                            ; MASTER.S:1406
 tpause:
-:loop:
+:loop_2:
   *pausetemp@0x03f7 = a            ; MASTER.S:1413
   y = #0x02                  ; MASTER.S:1415
 :loop1:
@@ -883,8 +880,8 @@ tpause:
   a = *pausetemp@0x03f7        ; MASTER.S:1423
   c = 1                            ; MASTER.S:1424
   a = a - #0x01 - (1 - c)        ; MASTER.S:1425
-  if ne goto :loop       ; MASTER.S:1426
-]rts:
+  if ne goto :loop_2       ; MASTER.S:1426
+]rts_2:
   return                           ; MASTER.S:1427
 }
 
@@ -905,12 +902,6 @@ fn tpause  (aka :loop) {
   if ne goto :loop       ; MASTER.S:1426
 ]rts:
   return                           ; MASTER.S:1427
-:loop:
-  call StartGame?                  ; MASTER.S:1400
-  call xmplay                  ; MASTER.S:1401
-  cmp a, #0x00              ; MASTER.S:1402
-  if ne goto :loop       ; MASTER.S:1403
-  goto ]rts                ; MASTER.S:1404
 }
 
 fn error {

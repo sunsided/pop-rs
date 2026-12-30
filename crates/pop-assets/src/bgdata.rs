@@ -3,8 +3,8 @@
 //! Apple II POP's background renderer (`FRAMEADV.S` / `BGDATA.S`)
 //! composes each room from small **piece sprites** — slices of floors,
 //! walls, gates, posts, etc. — taken from two indexed
-//! [`crate::draz::ImageTable`]s per biome (e.g. `IMG.BGTAB.DUN1` and
-//! `IMG.BGTAB.DUN2`). Per [`crate::level::TileKind`] the engine knows
+//! [`crate::draz::ImageTable`]s per biome (e.g. `IMG.BGTAB1.DUN` and
+//! `IMG.BGTAB2.DUN`). Per [`crate::level::TileKind`] the engine knows
 //! which sprite IDs to fetch and how to layer them; that mapping is
 //! the data in this module.
 //!
@@ -14,8 +14,8 @@
 //!
 //! ```text
 //!   id == 0             → no piece (skip)
-//!   id & 0x80 == 0      → index (id - 1) of BGTABLE1 (`IMG.BGTAB.{biome}1`)
-//!   id & 0x80 != 0      → index ((id & 0x7F) - 1) of BGTABLE2 (`IMG.BGTAB.{biome}2`)
+//!   id & 0x80 == 0      → index (id - 1) of BGTABLE1 (`IMG.BGTAB1.{biome}`)
+//!   id & 0x80 != 0      → index ((id & 0x7F) - 1) of BGTABLE2 (`IMG.BGTAB2.{biome}`)
 //! ```
 //!
 //! See [`PieceRef::resolve`] for the helper.
@@ -196,6 +196,13 @@ const _: () = assert!(LOOSE_A.len() == LOOSE_B_Y.len());
 /// Constant B-piece for loose floor.
 pub const LOOSE_B: u8 = 0x1b;
 
+/// Clears the front half of a floor piece while someone climbs onto it.
+pub const CU_MASK: u8 = 0x11;
+/// The floor's front half drawn over the climber.
+pub const CU_PIECE: u8 = 0x12;
+/// The same for palace posts and arches.
+pub const CU_POST: u8 = 0x0e;
+
 // ---------------------------------------------------------------------------
 // Spike animation frames (`BGDATA.S:118-122`).
 // ---------------------------------------------------------------------------
@@ -212,6 +219,15 @@ pub const SPIKE_B: [u8; 10] = [0x00, 0x23, 0x25, 0x27, 0x29, 0x2b, 0x29, 0x25, 0
 pub const SPIKE_EXT: usize = 5;
 /// Fully-retracted frame index (`must match MOVEDATA`).
 pub const SPIKE_RET: usize = 9;
+
+/// Bubbles in a flask, by animation frame (`GAMEBG.S bubble`).
+pub const BUBBLES: [u8; 8] = [0xaf, 0xb0, 0xb1, 0xb0, 0xaf, 0xb1, 0xb0, 0xaf];
+/// The tall flask for the rarer potions (`specialflask`).
+pub const SPECIAL_FLASK: u8 = 0x95;
+/// One unit of the strength meter (`bullet`).
+pub const METER_BULLET: u8 = 0x88;
+/// Clears the place of a lost one (`blank`).
+pub const METER_BLANK: u8 = 0x8c;
 
 // ---------------------------------------------------------------------------
 // Slicer (chomper) animation frames (`BGDATA.S:128-137`).
@@ -323,17 +339,19 @@ pub const BLOCK_BOT_ROW: [u8; 3] = [
 
 /// Which BGTAB set a level draws from. Mirrors the three values of
 /// `MISC.S:772 bgset1`, which `MASTER.S:524 bg1trk hex 05,00,07` maps to
-/// disk tracks 5 / 0 / 7 — i.e. three distinct tilesets. The vendor
-/// tree's `IMG.BGTAB.{RED1,RED2}` is the *unused* fourth set (a gold,
-/// truncated leftover); bgset 2 is the blue, tower-style `TWR`.
+/// disk tracks 5 / 0 / 7.
+///
+/// The sources have pictures for the first two only. The third seems to be the
+/// dungeon again, for the second disk side: the code treats it as the dungeon,
+/// and set 0 cannot be on that side, as its track 5 holds a character set
+/// there (`ch4trk`). See `docs/copy-protection.md`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Biome {
-    /// Levels 0-3 — `IMG.BGTAB.DUN1` + `IMG.BGTAB.DUN2` (bgset 0).
+    /// Levels 0-3 — `IMG.BGTAB1.DUN` + `IMG.BGTAB2.DUN` (bgset 0).
     Dungeon,
-    /// Levels 4-6, 10-11, 14 — `IMG.BGTAB.PAL1` + `IMG.BGTAB.PAL2` (bgset 1).
+    /// Levels 4-6, 10-11, 14 — `IMG.BGTAB1.PAL` + `IMG.BGTAB2.PAL` (bgset 1).
     Palace,
-    /// Levels 7-9, 12-13 — `IMG.BGTAB.TWR1` + `IMG.BGTAB.TWR2` (bgset 2).
-    /// A blue, dungeon-like "tower" set (not the unused gold `RED`).
+    /// Levels 7-9, 12-13 — `IMG.BGTAB1.DUN` + `IMG.BGTAB2.DUN` (bgset 2).
     Tower,
 }
 
@@ -367,13 +385,12 @@ impl Biome {
     }
 
     /// `(table1, table2)` filenames inside a POP data root's
-    /// `DRAZ/IP/` directory.
+    /// `DRAZ/I/` directory.
     #[must_use]
     pub fn bgtab_filenames(self) -> (&'static str, &'static str) {
         match self {
-            Self::Dungeon => ("IMG.BGTAB.DUN1", "IMG.BGTAB.DUN2"),
-            Self::Palace => ("IMG.BGTAB.PAL1", "IMG.BGTAB.PAL2"),
-            Self::Tower => ("IMG.BGTAB.TWR1", "IMG.BGTAB.TWR2"),
+            Self::Dungeon | Self::Tower => ("IMG.BGTAB1.DUN", "IMG.BGTAB2.DUN"),
+            Self::Palace => ("IMG.BGTAB1.PAL", "IMG.BGTAB2.PAL"),
         }
     }
 
@@ -404,9 +421,9 @@ impl Biome {
 /// the [`GRAFIX.S:828`](https://github.com/jmechner/Prince-of-Persia-Apple-II) bit-7 convention.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PieceRef {
-    /// Index into `IMG.BGTAB.{biome}1` (`0..126`).
+    /// Index into `IMG.BGTAB1.{biome}` (`0..126`).
     Table1(u8),
-    /// Index into `IMG.BGTAB.{biome}2` (`0..126`).
+    /// Index into `IMG.BGTAB2.{biome}` (`0..126`).
     Table2(u8),
 }
 
@@ -479,10 +496,10 @@ mod tests {
     #[test]
     fn biome_filenames_match_vendor_tree() {
         let (t1, t2) = Biome::Dungeon.bgtab_filenames();
-        assert_eq!(t1, "IMG.BGTAB.DUN1");
-        assert_eq!(t2, "IMG.BGTAB.DUN2");
-        assert_eq!(Biome::Palace.bgtab_filenames().0, "IMG.BGTAB.PAL1");
-        assert_eq!(Biome::Tower.bgtab_filenames().0, "IMG.BGTAB.TWR1");
+        assert_eq!(t1, "IMG.BGTAB1.DUN");
+        assert_eq!(t2, "IMG.BGTAB2.DUN");
+        assert_eq!(Biome::Palace.bgtab_filenames().0, "IMG.BGTAB1.PAL");
+        assert_eq!(Biome::Tower.bgtab_filenames().0, "IMG.BGTAB1.DUN");
     }
 
     #[test]

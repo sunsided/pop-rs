@@ -236,10 +236,10 @@ startfall:
   if a < #0x56 goto :hdropfall  ; CTRL.S:380
 :2:
   cmp a, #0x96              ; CTRL.S:381
-  if a < #0x96 goto :1  ; CTRL.S:382
+  if a < #0x96 goto :1_2  ; CTRL.S:382
   cmp a, #0xb4              ; CTRL.S:383
   if a < #0xb4 goto :fightfall  ; CTRL.S:384
-:1:
+:1_2:
 :stepfall:
   a = #stepfall                  ; CTRL.S:387
   if a != #0x00 goto :doit  ; CTRL.S:388
@@ -293,7 +293,7 @@ startfall:
   tail_call InsideBlock                ; CTRL.S:436
 }
 
-fn :no  (aka startfall) {
+fn startfall  (aka :no) {
   a = #0x00                  ; CTRL.S:357
   *rjumpflag@0x023a = a            ; CTRL.S:358
   *CharSword@0x004e = a            ; CTRL.S:359
@@ -531,6 +531,7 @@ fn GENCTRL {
   if a == #0x0f goto :drop  ; CTRL.S:656
   if a == #0xa6 goto :drop  ; CTRL.S:658
   if a == #0x9e goto :drop  ; CTRL.S:660
+  cmp a, #0xab              ; CTRL.S:661
   if a != #0xab goto ]rts  ; CTRL.S:662
 :drop:
   a = #dropdead                  ; CTRL.S:663
@@ -568,6 +569,7 @@ fn GENCTRL {
   if x >= #0x64 goto :1  ; CTRL.S:717
   goto :hanging                ; CTRL.S:718
 :1:
+  cmp x, #0x6d              ; CTRL.S:720
   if x == #0x6d goto :crouching  ; CTRL.S:721
 :3:
 ]rts:
@@ -611,15 +613,21 @@ fn GuardCtrl {
 
 fn FightCtrl {
   a = *CharAction@0x0046        ; CTRL.S:760
+  cmp a, #0x02              ; CTRL.S:761
   if a >= #0x02 goto ]rts  ; CTRL.S:762
   call getunderft                  ; CTRL.S:766
+  cmp a, #loose              ; CTRL.S:767
   if a == #loose goto :skip  ; CTRL.S:768
   a = *EnemyAlert@0x00d1        ; CTRL.S:770
+  cmp a, #0x02              ; CTRL.S:771
   if a < #0x02 goto :dropgd  ; CTRL.S:772
 :skip:
   call getopdist                  ; CTRL.S:776
+  cmp a, #swordthres              ; CTRL.S:777
   if a < #swordthres goto :onalert  ; CTRL.S:778
+  cmp a, #0x80              ; CTRL.S:779
   if a < #0x80 goto :dropgd  ; CTRL.S:780
+  cmp a, #0xfc              ; CTRL.S:781
   if a >= #0xfc goto :onalert  ; CTRL.S:782
   tail_call DoTurnEng                ; CTRL.S:783
 :dropgd:
@@ -628,9 +636,11 @@ fn FightCtrl {
   *heroic@0x00d3 = a            ; CTRL.S:790
   if eq goto :2       ; CTRL.S:791
 :1:
+  cmp a, #0x02              ; CTRL.S:792
   if a >= #0x02 goto :onalert  ; CTRL.S:793
 :2:
   x = *CharPosn@0x0040        ; CTRL.S:795
+  cmp x, #0xab              ; CTRL.S:796
   if x != #0xab goto ]rts  ; CTRL.S:797
   a = #0x00                  ; CTRL.S:799
   *CharSword@0x004e = a            ; CTRL.S:800
@@ -640,6 +650,7 @@ fn FightCtrl {
   return                           ; CTRL.S:804
 :onalert:
   x = *CharPosn@0x0040        ; CTRL.S:810
+  cmp x, #0xa1              ; CTRL.S:811
   if x != #0xa1 goto :nobloc  ; CTRL.S:812
   a = *clrbtn@0x00d8        ; CTRL.S:813
   if a <0 goto :bts  ; CTRL.S:814
@@ -656,13 +667,17 @@ fn FightCtrl {
 :11:
   call DoStrike                  ; CTRL.S:828
   a = *clrbtn@0x00d8        ; CTRL.S:830
+  cmp a, #0x01              ; CTRL.S:831
   if a == #0x01 goto ]rts  ; CTRL.S:832
 :10:
   a = *clrD@0x00d7        ; CTRL.S:837
   if a >=0 goto :nodrop  ; CTRL.S:838
   x = *CharPosn@0x0040        ; CTRL.S:840
+  cmp x, #0x9e              ; CTRL.S:841
   if x == #0x9e goto :ready1  ; CTRL.S:842
+  cmp x, #0xaa              ; CTRL.S:843
   if x == #0xaa goto :ready1  ; CTRL.S:844
+  cmp x, #0xab              ; CTRL.S:845
   if x != #0xab goto ]rts  ; CTRL.S:846
 :ready1:
   a = #0x01                  ; CTRL.S:848
@@ -671,6 +686,7 @@ fn FightCtrl {
   *CharSword@0x004e = a            ; CTRL.S:852
   a = *CharID@0x004d        ; CTRL.S:854
   if a == #0x00 goto :drop  ; CTRL.S:855
+  cmp a, #0x01              ; CTRL.S:856
   if a == #0x01 goto :sstand  ; CTRL.S:857
 :alert:
   a = #goalertstand                  ; CTRL.S:859
@@ -694,7 +710,7 @@ fn FightCtrl {
   if a <0 goto :fwd  ; CTRL.S:880
   a = *clrB@0x00d5        ; CTRL.S:881
   if a <0 goto :back  ; CTRL.S:882
-]rts:
+]rts_2:
   return                           ; CTRL.S:884
 :fwd:
   tail_call DoAdvance                ; CTRL.S:886
@@ -735,12 +751,12 @@ fn DoBlock {
   x = *OpPosn@0x039c        ; CTRL.S:923
   cmp x, #0x98              ; CTRL.S:924
   if x == #0x98 goto :doit  ; CTRL.S:925
-]rts:
+]rts_2:
   return                           ; CTRL.S:926
 :kid:
   x = *OpPosn@0x039c        ; CTRL.S:928
   cmp x, #0xa8              ; CTRL.S:929
-  if x == #0xa8 goto ]rts  ; CTRL.S:930
+  if x == #0xa8 goto ]rts_2  ; CTRL.S:930
   cmp x, #0x97              ; CTRL.S:932
   if x == #0x97 goto :doit  ; CTRL.S:933
   cmp x, #0x98              ; CTRL.S:934
@@ -749,7 +765,7 @@ fn DoBlock {
   if x == #0xa2 goto :doit  ; CTRL.S:937
   cmp x, #0x99              ; CTRL.S:939
   if x != #0x99 goto :blockmiss  ; CTRL.S:940
-  call :doit                  ; CTRL.S:942
+  call DoBlock:doit                  ; CTRL.S:942
   tail_call animchar                ; CTRL.S:943
 :3:
   a = #strikeblock                  ; CTRL.S:947
@@ -774,10 +790,10 @@ DoStrike:
   cmp x, #0xa5              ; CTRL.S:967
   if x == #0xa5 goto :1  ; CTRL.S:968
   cmp x, #0x96              ; CTRL.S:969
-  if x == #0x96 goto :2  ; CTRL.S:970
+  if x == #0x96 goto :2_2  ; CTRL.S:970
   cmp x, #0xa1              ; CTRL.S:971
-  if x == #0xa1 goto :2  ; CTRL.S:972
-]rts:
+  if x == #0xa1 goto :2_2  ; CTRL.S:972
+]rts_3:
   return                           ; CTRL.S:974
 :1:
   a = *CharID@0x004d        ; CTRL.S:976
@@ -790,20 +806,20 @@ DoStrike:
   x = #0x01                  ; CTRL.S:983
   *clrbtn@0x00d8 = x            ; CTRL.S:984
   tail_call jumpseq                ; CTRL.S:985
-:2:
+:2_2:
   a = #blocktostrike                  ; CTRL.S:987
   if a != #0x00 goto :dostr  ; CTRL.S:988
 DoRetreat:
   x = *CharPosn@0x0040        ; CTRL.S:992
   cmp x, #0x9e              ; CTRL.S:993
-  if x == #0x9e goto :1  ; CTRL.S:994
+  if x == #0x9e goto :1_2  ; CTRL.S:994
   cmp x, #0xaa              ; CTRL.S:995
-  if x == #0xaa goto :1  ; CTRL.S:996
+  if x == #0xaa goto :1_2  ; CTRL.S:996
   cmp x, #0xab              ; CTRL.S:997
-  if x == #0xab goto :1  ; CTRL.S:998
-]rts:
+  if x == #0xab goto :1_2  ; CTRL.S:998
+]rts_4:
   return                           ; CTRL.S:999
-:1:
+:1_2:
   a = #retreat                  ; CTRL.S:1001
   x = #0x01                  ; CTRL.S:1002
   *clrB@0x00d5 = x            ; CTRL.S:1003
@@ -844,14 +860,14 @@ fn DoStrike {
 DoRetreat:
   x = *CharPosn@0x0040        ; CTRL.S:992
   cmp x, #0x9e              ; CTRL.S:993
-  if x == #0x9e goto :1  ; CTRL.S:994
+  if x == #0x9e goto :1_2  ; CTRL.S:994
   cmp x, #0xaa              ; CTRL.S:995
-  if x == #0xaa goto :1  ; CTRL.S:996
+  if x == #0xaa goto :1_2  ; CTRL.S:996
   cmp x, #0xab              ; CTRL.S:997
-  if x == #0xab goto :1  ; CTRL.S:998
-]rts:
+  if x == #0xab goto :1_2  ; CTRL.S:998
+]rts_2:
   return                           ; CTRL.S:999
-:1:
+:1_2:
   a = #retreat                  ; CTRL.S:1001
   x = #0x01                  ; CTRL.S:1002
   *clrB@0x00d5 = x            ; CTRL.S:1003
@@ -862,6 +878,7 @@ fn DoRetreat {
   x = *CharPosn@0x0040        ; CTRL.S:992
   if x == #0x9e goto :1  ; CTRL.S:994
   if x == #0xaa goto :1  ; CTRL.S:996
+  cmp x, #0xab              ; CTRL.S:997
   if x == #0xab goto :1  ; CTRL.S:998
 ]rts:
   return                           ; CTRL.S:999
@@ -876,6 +893,7 @@ fn DoAdvance {
   x = *CharPosn@0x0040        ; CTRL.S:1008
   if x == #0x9e goto :1  ; CTRL.S:1010
   if x == #0xaa goto :1  ; CTRL.S:1012
+  cmp x, #0xab              ; CTRL.S:1013
   if x == #0xab goto :1  ; CTRL.S:1014
 ]rts:
   return                           ; CTRL.S:1015
@@ -974,7 +992,7 @@ fn standing {
   if a <0 goto :down  ; CTRL.S:1130
   a = *JSTKX@0x0018        ; CTRL.S:1132
   if a <0 goto :fwd  ; CTRL.S:1133
-]rts:
+]rts_2:
   return                           ; CTRL.S:1135
 :fwd:
   tail_call DoStartrun                ; CTRL.S:1137
@@ -1075,6 +1093,7 @@ fn crouching {
   if ne goto ]rts       ; CTRL.S:1276
 :noclick:
   a = *JSTKY@0x0019        ; CTRL.S:1281
+  cmp a, #0x01              ; CTRL.S:1282
   if a == #0x01 goto :1  ; CTRL.S:1283
   a = #standup                  ; CTRL.S:1284
   tail_call jumpseq                ; CTRL.S:1285
@@ -1241,7 +1260,7 @@ fn hanging {
 :hangfall:
   a = #hangfall                  ; CTRL.S:1528
   tail_call jumpseq                ; CTRL.S:1529
-]rts:
+]rts_2:
   return                           ; CTRL.S:1530
 }
 
@@ -1251,6 +1270,7 @@ fn DoStartrun {
   if y == #slicer goto :startrun  ; CTRL.S:1547
 :solidbarr:
   call getfwddist                  ; CTRL.S:1550
+  cmp a, #0x08              ; CTRL.S:1551
   if a >= #0x08 goto :startrun  ; CTRL.S:1552
   a = *clrF@0x00d4        ; CTRL.S:1554
   if a >=0 goto ]rts  ; CTRL.S:1555
@@ -1658,6 +1678,7 @@ fn TryPickup {
 :1:
   call getinfront                  ; CTRL.S:2108
   if a == #flask goto :pickup  ; CTRL.S:2110
+  cmp a, #sword              ; CTRL.S:2111
   if a == #sword goto :pickup  ; CTRL.S:2112
 :no:
   a = #0x00                  ; CTRL.S:2113
@@ -1792,10 +1813,74 @@ startfall:
   tail_call InsideBlock                ; CTRL.S:436
 }
 
-fn :doit {
-  x = #0x01                  ; CTRL.S:1022
-  *clrF@0x00d4 = x            ; CTRL.S:1023
-  tail_call jumpseq                ; CTRL.S:1024
+fn DoBlock:doit {
+  x = #0x01                  ; CTRL.S:948
+  *clrU@0x00d6 = x            ; CTRL.S:949
+  tail_call jumpseq                ; CTRL.S:950
+:blockmiss:
+  a = *CharID@0x004d        ; CTRL.S:952
+  if a != #0x00 goto DoRetreat  ; CTRL.S:953
+  a = #readyblock                  ; CTRL.S:954
+  if a != #0x00 goto :doit  ; CTRL.S:955
+DoStrike:
+  cmp x, #0x9d              ; CTRL.S:959
+  if x == #0x9d goto :1  ; CTRL.S:960
+  cmp x, #0x9e              ; CTRL.S:961
+  if x == #0x9e goto :1  ; CTRL.S:962
+  cmp x, #0xaa              ; CTRL.S:963
+  if x == #0xaa goto :1  ; CTRL.S:964
+  cmp x, #0xab              ; CTRL.S:965
+  if x == #0xab goto :1  ; CTRL.S:966
+  cmp x, #0xa5              ; CTRL.S:967
+  if x == #0xa5 goto :1  ; CTRL.S:968
+  cmp x, #0x96              ; CTRL.S:969
+  if x == #0x96 goto :2  ; CTRL.S:970
+  cmp x, #0xa1              ; CTRL.S:971
+  if x == #0xa1 goto :2  ; CTRL.S:972
+]rts:
+  return                           ; CTRL.S:974
+:1:
+  a = *CharID@0x004d        ; CTRL.S:976
+  if a != #0x00 goto :slo  ; CTRL.S:977
+  a = #faststrike                  ; CTRL.S:979
+  if a != #0x00 goto :dostr  ; CTRL.S:980
+:slo:
+  a = #strike                  ; CTRL.S:982
+:dostr:
+  x = #0x01                  ; CTRL.S:983
+  *clrbtn@0x00d8 = x            ; CTRL.S:984
+  tail_call jumpseq                ; CTRL.S:985
+:2:
+  a = #blocktostrike                  ; CTRL.S:987
+  if a != #0x00 goto :dostr  ; CTRL.S:988
+DoRetreat:
+  x = *CharPosn@0x0040        ; CTRL.S:992
+  cmp x, #0x9e              ; CTRL.S:993
+  if x == #0x9e goto :1_2  ; CTRL.S:994
+  cmp x, #0xaa              ; CTRL.S:995
+  if x == #0xaa goto :1_2  ; CTRL.S:996
+  cmp x, #0xab              ; CTRL.S:997
+  if x == #0xab goto :1_2  ; CTRL.S:998
+]rts_2:
+  return                           ; CTRL.S:999
+:1_2:
+  a = #retreat                  ; CTRL.S:1001
+  x = #0x01                  ; CTRL.S:1002
+  *clrB@0x00d5 = x            ; CTRL.S:1003
+  tail_call jumpseq                ; CTRL.S:1004
+:doit:
+  call jumpseq                  ; CTRL.S:424
+  call animchar                  ; CTRL.S:425
+  call rereadblocks                  ; CTRL.S:427
+  call getunderft                  ; CTRL.S:428
+  call cmpwall                  ; CTRL.S:429
+  if eq goto :bump       ; CTRL.S:430
+  call getinfront                  ; CTRL.S:431
+  call cmpwall                  ; CTRL.S:432
+  if ne goto ]rts       ; CTRL.S:433
+  tail_call CDpatch                ; CTRL.S:434
+:bump:
+  tail_call InsideBlock                ; CTRL.S:436
 }
 
 fn :clr  (aka ]clr) {
@@ -1824,6 +1909,7 @@ fn :clr  (aka ]clr) {
   if x >= #0x64 goto :1  ; CTRL.S:717
   goto :hanging                ; CTRL.S:718
 :1:
+  cmp x, #0x6d              ; CTRL.S:720
   if x == #0x6d goto :crouching  ; CTRL.S:721
 :3:
 ]rts:
