@@ -81,6 +81,16 @@ fn contrast(part: usize) -> u8 {
     (part * part * (3.0 - 2.0 * part) * 255.0).round() as u8
 }
 
+/// Write `letters` onto `frame`, pixel by pixel: light where `true`, dark where
+/// `false`.
+pub fn write(frame: &mut Frame, letters: &[Option<bool>]) {
+    for (pixel, letter) in frame.pixels.chunks_exact_mut(4).zip(letters) {
+        if let Some(lit) = letter {
+            pixel[..3].copy_from_slice(&if *lit { [255, 250, 238] } else { [4, 4, 8] });
+        }
+    }
+}
+
 /// Light `frame` by the `flames` at these pixels alone, and dim the rest. The
 /// light falls off in steps with dots in between, like shades in the original.
 /// `time` in ticks makes them flicker.
