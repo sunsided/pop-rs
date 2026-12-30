@@ -382,7 +382,7 @@ const WEIGHTLESS_TICKS: u8 = 200;
 /// Strength he starts with, and the most he can get (`initmaxstr`,
 /// `maxmaxstr`).
 pub(crate) const START_STRENGTH: i32 = 3;
-const MAX_STRENGTH: i32 = 10;
+pub(crate) const MAX_STRENGTH: i32 = 10;
 /// Damage nobody survives.
 const DEADLY: i32 = 100;
 /// Ticks he lies dead before a key starts the level over (`deadenough`).

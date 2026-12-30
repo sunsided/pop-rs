@@ -8,6 +8,13 @@
 //!
 //! It starts with the title sequence, or in the level asked for, and loads
 //! the next level when the engine wants it ([`World::wanted_level`]).
+//!
+//! The arrow keys move him, Shift is the button. The other keys are those of
+//! the original (`SPECIALK.S LegitKeys`): Esc freezes the game, and Esc again
+//! moves it on by one tick; Space shows the time left; Ctrl-A starts the level
+//! over and Ctrl-R the whole game; Ctrl-S turns the sound off and on; Ctrl-G
+//! saves the game (from level 3 on) and Ctrl-L, during the title sequence,
+//! goes on with it; typing SKIP leads to the next level (up to 4).
 
 use std::num::NonZero;
 use std::path::PathBuf;
@@ -25,7 +32,7 @@ use pop_assets::hires::RenderMode;
 use pop_assets::level::Level;
 use pop_assets::scene::BiomeTables;
 use pop_rs::backend::InputState;
-use pop_rs::{PrinceDebug, Sound, StoryArt, World};
+use pop_rs::{Mode, PrinceDebug, SavedGame, Sound, StoryArt, World};
 use rodio::buffer::SamplesBuffer;
 use rodio::{DeviceSinkBuilder, MixerDeviceSink};
 
@@ -196,6 +203,37 @@ struct GameApp {
     /// Debug overlay (cell grid, the Prince's foot mark and figure edges),
     /// toggled with `G`.
     debug: bool,
+    /// Frozen until a key is pressed.
+    paused: bool,
+    /// The sound is off.
+    muted: bool,
+    /// The last letters typed, for the magic word.
+    typed: String,
+}
+
+/// Where the saved game is kept.
+fn save_path() -> anyhow::Result<PathBuf> {
+    let var = |name| std::env::var_os(name).filter(|v| !v.is_empty());
+    let data = var("XDG_DATA_HOME")
+        .or_else(|| var("APPDATA"))
+        .map(PathBuf::from)
+        .or_else(|| var("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+        .ok_or_else(|| anyhow!("no home directory"))?;
+    Ok(data.join("pop-rs").join("savegame"))
+}
+
+fn write_save(game: SavedGame) -> anyhow::Result<()> {
+    let path = save_path()?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    Ok(std::fs::write(path, game.to_bytes())?)
+}
+
+fn read_save() -> anyhow::Result<SavedGame> {
+    let path = save_path()?;
+    let bytes = std::fs::read(&path).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+    SavedGame::from_bytes(&bytes).ok_or_else(|| anyhow!("{} is damaged", path.display()))
 }
 
 /// Without a sound device the game is silent.
@@ -218,7 +256,71 @@ impl GameApp {
             last_tick: None,
             arrows: InputState::default(),
             debug: false,
+            paused: false,
+            muted: false,
+            typed: String::new(),
         }
+    }
+
+    /// Obey the keys other than those that move him. `true` if the game is to
+    /// go on by a single tick although it is frozen.
+    fn obey_keys(&mut self, ctx: &egui::Context) -> bool {
+        let (ctrl, pressed, typed) = ctx.input(|i| {
+            let key = |e: &egui::Event| match e {
+                egui::Event::Key {
+                    key,
+                    pressed: true,
+                    repeat: false,
+                    ..
+                } => Some(*key),
+                _ => None,
+            };
+            let text = |e: &egui::Event| match e {
+                egui::Event::Text(text) => Some(text.to_uppercase()),
+                _ => None,
+            };
+            let events = &i.events;
+            (
+                i.modifiers.ctrl,
+                events.iter().filter_map(key).collect::<Vec<_>>(),
+                events.iter().filter_map(text).collect::<String>(),
+            )
+        });
+        let step = self.paused && pressed.contains(&egui::Key::Escape);
+        if !pressed.is_empty() {
+            self.paused = pressed.contains(&egui::Key::Escape);
+        }
+        for key in pressed {
+            match key {
+                egui::Key::Space => self.world.show_time(),
+                egui::Key::G if !ctrl => self.debug = !self.debug,
+                egui::Key::A if ctrl => self.world.restart(),
+                egui::Key::R if ctrl => self.world.show_title(),
+                egui::Key::S if ctrl => self.muted = !self.muted,
+                egui::Key::G => match self.world.save().map(write_save) {
+                    Some(Ok(())) => {}
+                    Some(Err(e)) => eprintln!("cannot save the game: {e:#}"),
+                    None => self.play_sounds(&[Sound::Splat]),
+                },
+                egui::Key::L if ctrl && self.world.mode() == Mode::Title => match read_save() {
+                    Ok(game) => self.world.resume(game),
+                    Err(e) => eprintln!("no saved game: {e:#}"),
+                },
+                _ => {}
+            }
+        }
+        for letter in typed.chars() {
+            self.typed.push(letter);
+            if self.typed.ends_with("SKIP") {
+                self.world.skip_level();
+                self.typed.clear();
+            }
+        }
+        // Nothing longer than the word is needed.
+        if self.typed.chars().count() > 64 {
+            self.typed.clear();
+        }
+        step
     }
 
     /// Play `sounds` one after the other, like the original.
@@ -226,7 +328,11 @@ impl GameApp {
         const MONO: NonZero<u16> = NonZero::new(1).unwrap();
         const RATE: NonZero<u32> = NonZero::new(44_100).unwrap();
         let samples: Vec<f32> = sounds.iter().flat_map(|s| s.samples(RATE.get())).collect();
-        if let Some(speaker) = self.speaker.as_ref().filter(|_| !samples.is_empty()) {
+        if let Some(speaker) = self
+            .speaker
+            .as_ref()
+            .filter(|_| !samples.is_empty() && !self.muted)
+        {
             speaker.mixer().add(SamplesBuffer::new(MONO, RATE, samples));
         }
     }
@@ -247,28 +353,16 @@ impl GameApp {
 
 impl eframe::App for GameApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        // Read input inside the `ctx.input` closure; act on Escape
-        // afterwards — calling `ctx` methods while the input lock is
-        // held can deadlock.
         let arrows = &mut self.arrows;
-        let (shift, quit, toggle_debug) = ctx.input(|i| {
+        let shift = ctx.input(|i| {
             let hit = |key| i.key_down(key) || i.key_pressed(key);
             arrows.left |= hit(egui::Key::ArrowLeft);
             arrows.right |= hit(egui::Key::ArrowRight);
             arrows.up |= hit(egui::Key::ArrowUp);
             arrows.down |= hit(egui::Key::ArrowDown);
-            (
-                i.modifiers.shift,
-                i.key_pressed(egui::Key::Escape),
-                i.key_pressed(egui::Key::G),
-            )
+            i.modifiers.shift
         });
-        if quit {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-        }
-        if toggle_debug {
-            self.debug = !self.debug;
-        }
+        let step = self.obey_keys(ctx);
 
         // Advance the world at a fixed cadence rather than at the host
         // repaint rate. egui can call `update` far more often than the
@@ -277,7 +371,7 @@ impl eframe::App for GameApp {
         // ANIM_STEP gate.)
         let now = Instant::now();
         let waiting = self.last_tick.is_some_and(|t| now.duration_since(t) < TICK);
-        if !waiting {
+        if step || !(waiting || self.paused) {
             self.last_tick = Some(now);
             let arrows = std::mem::take(&mut self.arrows);
             self.world.tick(InputState { shift, ..arrows });

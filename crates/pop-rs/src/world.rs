@@ -30,7 +30,8 @@ use pop_assets::scene::{self, Action, Anim, BiomeTables, Message, GATE_TOP};
 use pop_assets::sprite;
 
 use crate::actor::{
-    Actor, Block, Duel, Exit, Flash, Post, Stage, Tick, Touch, Who, SLICER_SHUT, START_STRENGTH,
+    Actor, Block, Duel, Exit, Flash, Post, Stage, Tick, Touch, Who, MAX_STRENGTH, SLICER_SHUT,
+    START_STRENGTH,
 };
 use crate::backend::InputState;
 use crate::sound::Sound;
@@ -176,6 +177,8 @@ pub struct World {
     progress: Progress,
     /// The level to go to next, once he has left this one.
     wanted: Option<u8>,
+    /// That is where a saved game goes on.
+    resumed: bool,
     moving: Vec<Moving>,
     slabs: Vec<Slab>,
     tables: BiomeTables,
@@ -214,6 +217,53 @@ pub struct World {
     chtabs: Vec<Option<ImageTable>>,
 }
 
+/// Lowest level that can be saved (`FirstSideB`), and the highest that can be
+/// skipped.
+const FIRST_SAVED: u8 = 3;
+const LAST_SKIPPED: u8 = 3;
+
+/// A game to go on with later, from the start of the level (`savedgame`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SavedGame {
+    level: u8,
+    strength: u8,
+    ticks: u16,
+    reminder: u8,
+}
+
+impl SavedGame {
+    /// As the original lays it out (`GAMEEQ.S`).
+    #[must_use]
+    pub fn to_bytes(self) -> [u8; 7] {
+        let [low, high] = self.ticks.to_le_bytes();
+        [
+            self.level,
+            self.strength,
+            0,
+            low,
+            high,
+            2 * self.reminder,
+            0,
+        ]
+    }
+
+    /// `None` if that is no saved game.
+    #[must_use]
+    pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let &[level, strength, _, low, high, reminder, _] = bytes else {
+            return None;
+        };
+        let known = (FIRST_SAVED..=14).contains(&level)
+            && (1..=MAX_STRENGTH).contains(&i32::from(strength));
+        known.then_some(Self {
+            level,
+            strength,
+            ticks: u16::from_le_bytes([low, high]),
+            reminder: reminder / 2,
+        })
+    }
+}
+
 /// What a message says.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notice {
@@ -243,6 +293,7 @@ impl World {
             level,
             progress: Progress::default(),
             wanted: None,
+            resumed: false,
             moving: Vec::new(),
             slabs: Vec::new(),
             tables,
@@ -264,6 +315,59 @@ impl World {
         self.progress = Progress::default();
         self.story = None;
         self.wanted = Some(1);
+    }
+
+    /// The game as it can be saved, `None` if it is too early for that
+    /// (`MISC.S DOSAVEGAME`).
+    #[must_use]
+    pub fn save(&self) -> Option<SavedGame> {
+        if self.mode != Mode::Playing || self.number < FIRST_SAVED {
+            return None;
+        }
+        Some(SavedGame {
+            level: self.number,
+            strength: self.progress.strength as u8,
+            ticks: self.progress.ticks,
+            reminder: self.progress.reminder as u8,
+        })
+    }
+
+    /// Go on with a saved game (`TOPCTRL.S ResumeGame`).
+    pub fn resume(&mut self, game: SavedGame) {
+        self.new_game();
+        self.kid.max_strength = i32::from(game.strength);
+        self.progress.ticks = game.ticks;
+        self.progress.reminder = usize::from(game.reminder);
+        self.wanted = Some(game.level);
+        self.resumed = true;
+    }
+
+    /// Start the level over.
+    pub fn restart(&mut self) {
+        if self.mode == Mode::Playing && self.story.is_none() && self.wanted.is_none() {
+            self.start_level();
+        }
+    }
+
+    /// Show how much time is left.
+    pub fn show_time(&mut self) {
+        self.tell_time |= self.mode == Mode::Playing;
+    }
+
+    /// On to the next level, for the price of a shorter hour. Works on the
+    /// first levels only.
+    pub fn skip_level(&mut self) {
+        // `SHORTENTIME`: a quarter of an hour is left.
+        const CUT: usize = 9;
+        let here = self.mode == Mode::Playing && self.story.is_none() && self.wanted.is_none();
+        if !here || self.number > LAST_SKIPPED {
+            return;
+        }
+        self.wanted = Some(self.number + 1);
+        if self.progress.reminder < CUT + 1 {
+            self.progress.reminder = CUT;
+            self.progress.ticks = REMINDERS[CUT] * MINUTE;
+        }
     }
 
     /// What there is to hear since the last [`World::tick`].
@@ -289,7 +393,8 @@ impl World {
         guards: Option<ImageTable>,
     ) {
         // The way from 12 to 13 is no new level to him.
-        let quiet = self.number == 12 && number == 13;
+        let resumed = std::mem::take(&mut self.resumed);
+        let quiet = self.number == 12 && number == 13 && !resumed;
         self.progress.strength = self.kid.max_strength;
         self.progress.milestone = false;
         (self.number, self.fresh, self.tables) = (number, level, tables);
@@ -301,7 +406,8 @@ impl World {
             self.message = None;
         }
         self.tell_time = number != 14;
-        if self.mode == Mode::Playing {
+        // A saved game goes on without a scene.
+        if self.mode == Mode::Playing && !resumed {
             self.start_story(Scene::Before(number));
         }
     }
@@ -1949,6 +2055,33 @@ mod tests {
             assert_eq!(state_at(&w, col, 2).kind == TileKind::Rubble, hits);
             assert_eq!(w.kid.strength, if hits { 2 } else { 3 });
         }
+    }
+
+    #[test]
+    fn a_saved_game_goes_on_at_the_start_of_its_level() {
+        let go = |w: &mut World| {
+            let number = w.wanted_level().expect("a level to load");
+            w.enter(number, load(number).level, load(number).tables, None);
+        };
+        let mut w = load(2);
+        assert_eq!(w.save(), None, "too early");
+        w.kid.max_strength = 5;
+        w.skip_level();
+        go(&mut w);
+        // Skipping costs him all but a quarter of an hour.
+        assert_eq!((w.number, w.minutes_left()), (3, 16));
+        run(&mut w, NONE, 100);
+        let saved = w.save().expect("level 3 can be saved");
+        assert_eq!(SavedGame::from_bytes(&saved.to_bytes()), Some(saved));
+        assert_eq!(SavedGame::from_bytes(&[0xff; 7]), None);
+        assert_eq!(SavedGame::from_bytes(&[]), None);
+
+        let mut w = load(0);
+        w.show_title();
+        w.resume(saved);
+        go(&mut w);
+        assert_eq!((w.number, w.mode, w.kid.strength), (3, Mode::Playing, 5));
+        assert_eq!(w.save(), Some(saved));
     }
 
     #[test]

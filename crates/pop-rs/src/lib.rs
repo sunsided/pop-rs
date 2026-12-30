@@ -14,4 +14,4 @@ pub mod world;
 pub use game::Game;
 pub use sound::Sound;
 pub use story::StoryArt;
-pub use world::{Mode, PrinceDebug, World};
+pub use world::{Mode, PrinceDebug, SavedGame, World};
