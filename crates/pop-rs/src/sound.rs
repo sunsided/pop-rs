@@ -25,7 +25,7 @@ pub enum Sound {
 }
 
 /// Clock of the Apple II in Hz.
-const CLOCK: u32 = 1_020_484;
+pub(crate) const CLOCK: u32 = 1_020_484;
 /// How loud, out of 1.
 const VOLUME: f32 = 0.2;
 

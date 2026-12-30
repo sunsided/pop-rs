@@ -7,6 +7,7 @@ pub mod backend;
 pub mod data;
 pub mod game;
 pub mod modules;
+pub mod music;
 pub mod sound;
 mod story;
 pub mod world;
