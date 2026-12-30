@@ -27,6 +27,9 @@ dist/
 /assets/extracted/*
 !/assets/extracted/.gitkeep
 
+# Local settings for `task` (POP_DISK=...)
+/.env
+
 # Local lifter scratch output
 /ir/*.ir1
 /ir/*.ir2
