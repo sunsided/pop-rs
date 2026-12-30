@@ -26,12 +26,13 @@ const HUES: [Rgb; 12] = [
     [200.0, 90.0, 110.0],
 ];
 
-/// Share of the light that is everywhere, and how far a flame reaches, in pixels.
-const AMBIENT: f32 = 0.72;
+/// What is left of a surface's colour in the shade: more of the blue.
+const SHADE: Rgb = [0.5, 0.6, 0.76];
+/// How far a flame reaches, in pixels.
 const REACH: f32 = 62.0;
 /// What a flame's light does to a surface, and what it adds even to the dark.
-const WARMTH: Rgb = [1.28, 1.08, 0.82];
-const HAZE: Rgb = [46.0, 22.0, 6.0];
+const WARMTH: Rgb = [1.45, 1.18, 0.84];
+const HAZE: Rgb = [32.0, 13.0, 2.0];
 /// Steps from dark to light.
 const STEPS: f32 = 6.0;
 /// Bayer's pattern: when each of 4 by 4 dots takes the next step.
@@ -61,6 +62,23 @@ pub fn modernize(frame: &mut Frame) {
     // Once more for patterns of patterns.
     melt(frame);
     melt(frame);
+    let curve: [u8; 256] = std::array::from_fn(contrast);
+    for pixel in frame.pixels.chunks_exact_mut(4) {
+        for part in &mut pixel[..3] {
+            *part = curve[usize::from(*part)];
+        }
+    }
+}
+
+/// Darker below the middle, and lighter above it.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::cast_sign_loss
+)]
+fn contrast(part: usize) -> u8 {
+    let part = part as f32 / 255.0;
+    (part * part * (3.0 - 2.0 * part) * 255.0).round() as u8
 }
 
 /// Light `frame` by the `flames` at these pixels alone, and dim the rest. The
@@ -88,10 +106,10 @@ pub fn light(frame: &mut Frame, flames: &[(i32, i32)], time: u64) {
         let sum: f32 = flames.iter().map(shine).sum();
         let dots = (BAYER[y % 4][x % 4] + 0.5) / 16.0;
         let lit = (sum.min(1.0) * STEPS + dots).floor() / STEPS;
-        for (part, (warmth, haze)) in pixel.iter_mut().zip(WARMTH.into_iter().zip(HAZE)) {
-            let share = AMBIENT + (warmth - AMBIENT) * lit;
+        for (i, part) in pixel[..3].iter_mut().enumerate() {
+            let share = SHADE[i] + (WARMTH[i] - SHADE[i]) * lit;
             // `as` keeps it within a byte.
-            *part = (f32::from(*part) * share + haze * lit).round() as u8;
+            *part = (f32::from(*part) * share + HAZE[i] * lit).round() as u8;
         }
     }
 }
@@ -206,7 +224,7 @@ mod tests {
         let red = |x: u32| frame.pixel(x, 4).unwrap()[0];
         assert!((2..6).all(|x| red(x).abs_diff(red(3)) < 5), "even");
         assert!((100..160).contains(&red(3)), "half way");
-        assert!((9..16).all(|x| red(x) == bytes(DARK)[0]), "untouched");
+        assert!((9..16).all(|x| red(x) < bytes(DARK)[0]), "black");
     }
 
     #[test]
@@ -219,7 +237,7 @@ mod tests {
         light(&mut frame, &[(40, 40)], 0);
         let near = frame.pixel(42, 41).unwrap();
         assert!(near[0] > 150 && near[0] > near[2], "{near:?}");
-        assert_eq!(frame.pixel(270, 180).unwrap(), [72, 72, 72, 255]);
+        assert_eq!(frame.pixel(270, 180).unwrap(), [50, 60, 76, 255]);
     }
 
     #[test]
@@ -230,6 +248,6 @@ mod tests {
             pixels: vec![0, 0, 0, 255, 255, 255, 255, 7],
         };
         modernize(&mut frame);
-        assert_eq!(frame.pixels, [14, 15, 24, 255, 244, 236, 220, 7]);
+        assert_eq!(frame.pixels, [2, 3, 6, 255, 254, 251, 242, 7]);
     }
 }
