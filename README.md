@@ -27,8 +27,13 @@ Two bodies of Rust come out of this repository:
   Games can be saved; the keys are listed in `crates/pop-cli/src/play.rs`.
   The music and the title, prologue and epilogue pictures are not in the
   vendored sources. With an image of the original 3.5" disk (`.po`, `.2mg` or `.woz`),
-  the game takes them from there: `play --disk IMAGE`.
-  Try it with `task play` (or
+  the game takes them from there: `task run DISK=IMAGE`, or put `POP_DISK=IMAGE`
+  into a file `.env` once.
+  The [woz-a-day collection](https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/collections/woz-a-day/)
+  has a preserved copy: take "Prince of Persia 800K" and unpack the `.woz` file
+  (the version without "800K" is not supported). The game is still under
+  copyright, and this repository does not contain the disk.
+  Try it with `task run` (or
   `cargo run -p pop-cli --bin pop --features game -- play`); add `--level 3` to
   start there. On Linux the build needs the ALSA headers (`libasound2-dev`).
 
@@ -111,7 +116,7 @@ pip install -e tooling/pop_lifter
 # Rust port
 cargo build
 # play it / browse the levels (needs https://taskfile.dev)
-task play
+task run
 task editor
 ```
 

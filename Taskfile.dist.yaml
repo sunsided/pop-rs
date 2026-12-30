@@ -8,6 +8,9 @@
 # side; the Python lifter lives under the `lifter:*` namespace.
 version: '3'
 
+# Settings of your own: POP_DISK=<image of the original disk>, for `task run`.
+dotenv: ['.env']
+
 vars:
   # Build profile for `build`/`run`: debug (default) or release.
   PROFILE: '{{ .PROFILE | default "debug" }}'
@@ -40,8 +43,8 @@ tasks:
       - task: build
         vars: {PROFILE: release}
 
-  run:
-    desc: "Run the `pop` CLI. Pass args after --, e.g. task run -- info <file>."
+  cli:
+    desc: "Run the `pop` CLI. Pass args after --, e.g. task cli -- info <file>."
     preconditions:
       - sh: command -v cargo
         msg: "cargo not found - install Rust from https://rustup.rs/"
@@ -52,7 +55,7 @@ tasks:
     desc: "Inspect level file(s); no args scans the bundled LEVEL set. task info -- <path>..."
     deps: [submodules]
     cmds:
-      - task: run
+      - task: cli
         vars: {CLI_ARGS: 'info {{.CLI_ARGS}}'}
 
   diffrun:
@@ -67,7 +70,7 @@ tasks:
     desc: "Run `pop draz` (inspect | screen | sprites). Pass args after --."
     deps: [submodules]
     cmds:
-      - task: run
+      - task: cli
         vars: {CLI_ARGS: 'draz {{.CLI_ARGS}}'}
 
   draz:sprites:
@@ -78,7 +81,7 @@ tasks:
       OUT: '{{.OUT | default "/tmp/chtab1"}}'
       MODE: '{{.MODE | default "ntsc"}}'
     cmds:
-      - task: run
+      - task: cli
         vars: {CLI_ARGS: 'draz sprites "{{.CHTAB}}" --out-dir "{{.OUT}}" --mode {{.MODE}}'}
 
   editor:
@@ -90,15 +93,18 @@ tasks:
     cmds:
       - cargo run {{.PROFILE_FLAG}} -p pop-cli --bin pop --features editor -- editor {{.CLI_ARGS}}
 
-  play:
-    desc: "Launch the game in a window (gated on the `game` feature). Pass args after --, e.g. task play -- --level 2 or task play -- --mono."
-    aliases: [game]
+  run:
+    desc: "Launch the game in a window (gated on the `game` feature). DISK=<image> (default: POP_DISK in .env) adds music and title pictures. Pass args after --, e.g. task run -- --level 2 or task run -- --mono."
+    aliases: [play, game]
     deps: [submodules]
+    vars:
+      # `DISK=` alone plays without the disk.
+      IMAGE: '{{if hasKey . "DISK"}}{{.DISK}}{{else}}{{.POP_DISK}}{{end}}'
     preconditions:
       - sh: command -v cargo
         msg: "cargo not found - install Rust from https://rustup.rs/"
     cmds:
-      - cargo run {{.PROFILE_FLAG}} -p pop-cli --bin pop --features game -- play {{.CLI_ARGS}}
+      - cargo run {{.PROFILE_FLAG}} -p pop-cli --bin pop --features game -- play {{if .IMAGE}}--disk {{shellQuote .IMAGE}} {{end}}{{.CLI_ARGS}}
 
   test:
     desc: "Run the workspace test suite. Pass args after --, e.g. task test -- reader."
