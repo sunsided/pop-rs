@@ -107,6 +107,7 @@ const MOUSE_TICKS: u8 = 150;
 const MERGE_TICKS: u8 = 42;
 
 /// A gate, exit, slicer, pressure plate or set of spikes in motion (`trloc`, `trscrn`, `trdirec`).
+#[derive(Clone, Copy)]
 struct Moving {
     room: u8,
     /// Tile index in the room.
@@ -148,6 +149,7 @@ pub struct PrinceDebug {
 }
 
 /// What of the game outlasts a level.
+#[derive(Clone)]
 struct Progress {
     /// Strength he starts the level with (`origstrength`).
     strength: i32,
@@ -1764,6 +1766,8 @@ mod tests {
     use super::*;
     use crate::actor::{floor_y, has_floor};
 
+    mod search;
+
     const NONE: InputState = InputState {
         left: false,
         right: false,
@@ -2462,25 +2466,32 @@ mod tests {
         (input, digits.parse().expect("ticks"))
     }
 
+    /// Play a line of `playthroughs.txt`; the level and how it ends.
+    fn replay(line: &str) -> (u8, World) {
+        let (level, steps) = line.split_once(": ").expect("level: keys");
+        let level = level.parse().expect("level number");
+        let mut w = load(level);
+        for (input, ticks) in steps.split(' ').map(keys) {
+            run(&mut w, input, ticks);
+        }
+        (level, w)
+    }
+
+    fn won(w: &World) -> bool {
+        w.mode == Mode::Won || w.wanted == Some(w.number + 1)
+    }
+
+    /// If a change breaks a run on purpose, `task playthroughs` finds another.
     #[test]
     fn every_level_can_be_won() {
         let runs = include_str!("world/playthroughs.txt");
-        let mut won = 0;
-        for line in runs.lines().filter(|line| !line.starts_with('#')) {
-            let (level, steps) = line.split_once(": ").expect("level: keys");
-            let level = level.parse().expect("level number");
-            let mut w = load(level);
-            for (input, ticks) in steps.split(' ').map(keys) {
-                run(&mut w, input, ticks);
-            }
-            if level == 14 {
-                assert_eq!(w.mode, Mode::Won);
-            } else {
-                assert_eq!(w.wanted, Some(level + 1), "level {level}: {:?}", w.kid);
-            }
-            won += 1;
+        let runs = runs.lines().filter(|line| !line.starts_with('#'));
+        let mut levels = Vec::new();
+        for (level, w) in runs.map(replay) {
+            assert!(won(&w), "level {level}: {:?}", w.kid);
+            levels.push(level);
         }
-        assert_eq!(won, 14);
+        assert_eq!(levels, Vec::from_iter(1..=14));
     }
 
     /// Put him onto each trap of the game, also those in rooms no way leads to.

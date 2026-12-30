@@ -290,7 +290,7 @@ pub(crate) enum Who {
 }
 
 /// What the two characters know about each other and the fight.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 #[allow(clippy::struct_excessive_bools)] // independent facts
 pub(crate) struct Duel {
     /// Seen across clear floor (2), across an obstacle (1), or not at all
