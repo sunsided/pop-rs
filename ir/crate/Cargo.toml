@@ -6,3 +6,6 @@ edition = "2021"
 
 [lib]
 path = "src/lib.rs"
+
+# Empty on purpose: generated code opts out of the workspace lints.
+[lints]

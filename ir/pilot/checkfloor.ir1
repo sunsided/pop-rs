@@ -91,10 +91,10 @@ startfall:
   if cc goto :hdropfall       ; CTRL.S:380
 :2:
   cmp a, #0x96              ; CTRL.S:381
-  if cc goto :1       ; CTRL.S:382
+  if cc goto :1_2       ; CTRL.S:382
   cmp a, #0xb4              ; CTRL.S:383
   if cc goto :fightfall       ; CTRL.S:384
-:1:
+:1_2:
 :stepfall:
   a = #stepfall                  ; CTRL.S:387
   if ne goto :doit       ; CTRL.S:388

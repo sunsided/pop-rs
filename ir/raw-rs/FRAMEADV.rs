@@ -1027,10 +1027,22 @@ impl Cpu {
         self.set_x(self.mem[sym::objid]);
         if self.reg.x != 0x12 {
             'b9: {
+                let _o: u8 = 0x0a;
+                self.flags.c = self.reg.x >= _o;
+                self.flags.z = self.reg.x == _o;
+                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.x == 0x0a {
                     self.set_a(self.mem[sym::state]);
                     self.set_a(self.reg.a & 0xe0);
+                    let _o: u8 = 0xa0;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0xa0 {
+                        let _o: u8 = 0x40;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                         if self.reg.a >= 0x40 {
                             self.set_a(0x95);
                             if self.reg.a != 0x00 {
@@ -1346,7 +1358,7 @@ impl Cpu {
                                                 return;
                                             }
                                         } else {
-                                            self._3acont1();
+                                            self.drawb_3acont1();
                                         }
                                     }
                                     self.set_a(self.mem[sym::BGset1]);
@@ -1648,6 +1660,10 @@ impl Cpu {
         if self.reg.a != 0x02 {
             if self.reg.a != 0x12 {
                 if self.reg.a != 0x0a {
+                    let _o: u8 = 0x16;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x16 {
                         return;
                     }
@@ -1795,6 +1811,10 @@ impl Cpu {
     }
 
     fn getpiecea(&mut self) {
+        let _o: u8 = 0x0b;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x == 0x0b {
             self.set_a(self.mem[sym::state]);
             self.getloosey();
@@ -1802,6 +1822,23 @@ impl Cpu {
             return;
         }
         self.set_a(self.mem[(sym::piecea + self.reg.x as usize) & 0xffff]);
+        return;
+    }
+
+    fn getloosey(&mut self) {
+        self.set_y(self.reg.a);
+        if (self.reg.y as i8) >= 0 {
+            return;
+        }
+        self.set_a(self.reg.a & 0x7f);
+        let _o: u8 = 0x0b;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a >= 0x0b {
+            self.set_a(0x01);
+        }
+        self.set_y(self.reg.a);
         return;
     }
 
@@ -1851,6 +1888,31 @@ impl Cpu {
         return;
     }
 
+    fn drawtorchb(&mut self) {
+        self.set_a(self.mem[sym::blockxco]);
+        if self.reg.a == 0x00 {
+            return;
+        }
+        self.mem[sym::XCO] = self.reg.a;
+        self.set_a(self.mem[sym::Ay]);
+        self.mem[sym::YCO] = self.reg.a;
+        self.set_x(self.mem[sym::spreced]);
+        self.setupflame();
+        self.addback();
+        return;
+    }
+
+    fn drawflaska(&mut self) {
+        self.mem[sym::XCO] = self.mem[sym::blockxco];
+        self.set_a(self.mem[sym::Ay]);
+        self.mem[sym::YCO] = self.reg.a;
+        self.set_x(self.mem[sym::state]);
+        self.setupflask();
+        self.set_a(0x01);
+        self.addmidezo();
+        return;
+    }
+
     fn drawsworda(&mut self) {
         self.set_a(0x99);
         self.set_x(self.mem[sym::state]);
@@ -1870,6 +1932,10 @@ impl Cpu {
         self.set_a(self.mem[sym::state]);
         self.set_a(self.reg.a & 0x7f);
         self.set_x(self.reg.a);
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x06 {
             self.set_x(0x06);  // fully retracted
         }
@@ -1922,6 +1988,10 @@ impl Cpu {
         self.set_a(self.mem[sym::state]);
         self.set_a(self.reg.a & 0x7f);
         self.set_x(self.reg.a);
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x06 {
             self.set_x(0x06);  // fully retracted
         }
@@ -2360,6 +2430,10 @@ impl Cpu {
                         return;
                     }
                     if self.reg.a != 0x05 {
+                        let _o: u8 = 0x02;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                         if self.reg.a != 0x02 {
                             return;
                         }
@@ -2427,34 +2501,92 @@ impl Cpu {
         self.mem[sym::state] = self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff];
         self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
         self.set_a(self.reg.a & 0x1f);
-        match self.reg.a {
-            0x06 => {
-                self.set_a(self.mem[sym::state]);
-                self.set_x(self.reg.a);
-                self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
-                self.set_a(self.reg.a & 0x1f);
-                if self.reg.a < 0x02 {
-                    self.set_a(0x06);  // plate up
-                    return;
-                }
-                self.set_a(0x05);  // plate depressed
+        if self.reg.a == 0x06 {
+            self.set_a(self.mem[sym::state]);
+            self.set_x(self.reg.a);
+            self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
+            self.set_a(self.reg.a & 0x1f);
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a < 0x02 {
+                self.set_a(0x06);  // plate up
                 return;
             }
-            0x0f => {
-                self.set_a(self.mem[sym::state]);
-                self.set_x(self.reg.a);
-                self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
-                self.set_a(self.reg.a & 0x1f);
-                if self.reg.a < 0x02 {
-                    self.set_a(0x0f);
-                    return;
-                }
-                self.mem[sym::state] = 0x00;
-                self.set_a(0x01);  // depressed upp looks just like floor
-                return;
-            }
-            _ => {}
+            self.set_a(0x05);  // plate depressed
+            return;
         }
+        let _o: u8 = 0x0f;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a == 0x0f {
+            self.set_a(self.mem[sym::state]);
+            self.set_x(self.reg.a);
+            self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
+            self.set_a(self.reg.a & 0x1f);
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a < 0x02 {
+                self.set_a(0x0f);
+                return;
+            }
+            self.mem[sym::state] = 0x00;
+            self.set_a(0x01);  // depressed upp looks just like floor
+            return;
+        }
+        return;
+    }
+
+    fn getobjid1(&mut self) {
+        self.mem[sym::state] = self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff];
+        self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+        self.set_a(self.reg.a & 0x1f);
+        if self.reg.a == 0x06 {
+            self.set_a(self.mem[sym::state]);
+            self.set_x(self.reg.a);
+            self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
+            self.set_a(self.reg.a & 0x1f);
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a < 0x02 {
+                self.set_a(0x06);  // plate up
+                return;
+            }
+            self.set_a(0x05);  // plate depressed
+            return;
+        }
+        let _o: u8 = 0x0f;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a == 0x0f {
+            self.set_a(self.mem[sym::state]);
+            self.set_x(self.reg.a);
+            self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
+            self.set_a(self.reg.a & 0x1f);
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a < 0x02 {
+                self.set_a(0x0f);
+                return;
+            }
+            self.mem[sym::state] = 0x00;
+            self.set_a(0x01);  // depressed upp looks just like floor
+            return;
+        }
+        return;
+    }
+
+    fn GOnull(&mut self) {
+        self.set_a(0x00);
         return;
     }
 
@@ -2511,7 +2643,8 @@ impl Cpu {
                 5 => {
                     self.set_a(self.mem[sym::switches]);
                     if self.reg.a != 0x00 {
-                        pc = 7;
+                        self.sortlist();
+                        return;
                     } else {
                         pc = 6;
                     }
@@ -2519,39 +2652,43 @@ impl Cpu {
                 6 => {
                     return;
                 }
-                7 => {
-                    self.set_a(0x00);
-                    self.mem[sym::switches] = self.reg.a;
-                    self.set_x(self.mem[sym::sortX]);
-                    pc = 1;
-                }
                 _ => unreachable!(),
             }
         }
     }
 
     fn compare(&mut self) {
-        self.mem[sym::obj1] = self.mem[(sym::sortX + self.reg.x as usize) & 0xffff];
-        self.mem[sym::obj2] = self.mem[(sym::sortX - 1 + self.reg.x as usize) & 0xffff];
-        self.set_x(self.mem[sym::obj1]);
-        self.set_y(self.mem[sym::obj2]);
-        self.set_a(self.mem[(sym::objTYP + self.reg.x as usize) & 0xffff]);
-        if self.reg.a == 0x01 {
-            return;
-        }
-        self.set_a(self.mem[(sym::objY + self.reg.x as usize) & 0xffff]);
-        let _o: u8 = self.mem[(sym::objY + self.reg.y as usize) & 0xffff];
-        self.flags.c = self.reg.a >= _o;
-        self.flags.z = self.reg.a == _o;
-        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if self.reg.a != self.mem[(sym::objY + self.reg.y as usize) & 0xffff] {
-            if !self.flags.c {
-                return;
+        'b5: {
+            self.set_a(self.mem[(sym::sortX + self.reg.x as usize) & 0xffff]);
+            self.mem[sym::obj1] = self.reg.a;
+            self.set_a(self.mem[(sym::sortX - 1 + self.reg.x as usize) & 0xffff]);
+            self.mem[sym::obj2] = self.reg.a;
+            self.set_x(self.mem[sym::obj1]);
+            self.set_y(self.mem[sym::obj2]);
+            self.set_a(self.mem[(sym::objTYP + self.reg.x as usize) & 0xffff]);
+            let _o: u8 = 0x01;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0x01 {
+                self.set_a(self.mem[(sym::objY + self.reg.x as usize) & 0xffff]);
+                let _o: u8 = self.mem[(sym::objY + self.reg.y as usize) & 0xffff];
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != self.mem[(sym::objY + self.reg.y as usize) & 0xffff] {
+                    if !self.flags.c {
+                        break 'b5;
+                    } else {
+                        if self.flags.c {
+                            self.flags.c = true;
+                            return;
+                        }
+                    }
+                }
             }
-            if self.flags.c {
-                return;
-            }
         }
+        self.flags.c = false;
         return;
     }
 
@@ -2559,6 +2696,10 @@ impl Cpu {
         self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
         self.set_a(self.reg.a & 0x1f);
         if self.reg.a != 0x04 {
+            let _o: u8 = 0x0b;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a == 0x0b {
                 self.set_a(0x00);  // loose floor
                 return;
@@ -2579,15 +2720,18 @@ impl Cpu {
                 self.set_a(self.reg.a.wrapping_shl(1));
                 self.flags.c = (self.reg.a >> 7) != 0;
                 self.set_a(self.reg.a.wrapping_shl(1));
+                self.flags.c = true;
                 return;
             }
             if !self.flags.z {
+                self.flags.c = false;
                 return;
             }
         }
         self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
         self.set_x(self.reg.a);
         self.set_a(self.mem[(sym::initsettings - 1 + self.reg.x as usize) & 0xffff]);
+        self.flags.c = true;
         return;
     }
 
@@ -2658,73 +2802,18 @@ impl Cpu {
         return;
     }
 
-    fn getobjid1(&mut self) {
-        self.mem[sym::state] = self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff];
-        self.set_a(self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-        self.set_a(self.reg.a & 0x1f);
-        match self.reg.a {
-            0x06 => {
-                self.set_a(self.mem[sym::state]);
-                self.set_x(self.reg.a);
-                self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
-                self.set_a(self.reg.a & 0x1f);
-                if self.reg.a < 0x02 {
-                    self.set_a(0x06);  // plate up
-                    return;
-                }
-                self.set_a(0x05);  // plate depressed
-                return;
-            }
-            0x0f => {
-                self.set_a(self.mem[sym::state]);
-                self.set_x(self.reg.a);
-                self.set_a(self.mem[(sym::LINKMAP + self.reg.x as usize) & 0xffff]);
-                self.set_a(self.reg.a & 0x1f);
-                if self.reg.a < 0x02 {
-                    self.set_a(0x0f);
-                    return;
-                }
-                self.mem[sym::state] = 0x00;
-                self.set_a(0x01);  // depressed upp looks just like floor
-                return;
-            }
-            _ => {}
-        }
-        return;
-    }
-
-    fn drawtorchb(&mut self) {
-        self.set_a(self.mem[sym::blockxco]);
-        if self.reg.a == 0x00 {
-            return;
-        }
-        self.mem[sym::XCO] = self.reg.a;
-        self.set_a(self.mem[sym::Ay]);
-        self.mem[sym::YCO] = self.reg.a;
-        self.set_x(self.mem[sym::spreced]);
-        self.setupflame();
-        self.addback();
-        return;
-    }
-
-    fn _3acont1(&mut self) {
+    fn drawb_3acont1(&mut self) {
         self.mem[sym::IMAGE] = self.reg.a;
-        self.mem[sym::XCO] = self.mem[sym::blockxco];
-        self.set_a(self.mem[sym::Dy]);
+        self.set_a(self.mem[(sym::pieceby + self.reg.x as usize) & 0xffff]);
+        self.flags.c = false;
+        let _r = (self.reg.a as u16) + self.mem[sym::Ay] as u16 + (self.flags.c as u16);
+        self.flags.c = (_r >> 8) != 0;
+        self.set_a(_r as u8);
         self.mem[sym::YCO] = self.reg.a;
-        self.add();
-        self.set_a(0xff);
-        return;
-    }
-
-    fn drawflaska(&mut self) {
         self.mem[sym::XCO] = self.mem[sym::blockxco];
-        self.set_a(self.mem[sym::Ay]);
-        self.mem[sym::YCO] = self.reg.a;
-        self.set_x(self.mem[sym::state]);
-        self.setupflask();
         self.set_a(0x01);
-        self.addmidezo();
+        self.mem[sym::OPACITY] = self.reg.a;
+        self.add();
         return;
     }
 
@@ -2741,19 +2830,6 @@ impl Cpu {
         self.set_a(0x00);
         self.mem[sym::OPACITY] = self.reg.a;
         self.add();
-        return;
-    }
-
-    fn getloosey(&mut self) {
-        self.set_y(self.reg.a);
-        if (self.reg.y as i8) >= 0 {
-            return;
-        }
-        self.set_a(self.reg.a & 0x7f);
-        if self.reg.a >= 0x0b {
-            self.set_a(0x01);
-        }
-        self.set_y(self.reg.a);
         return;
     }
 }

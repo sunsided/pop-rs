@@ -413,17 +413,6 @@ fn trigger  (aka :loop) {
   if eq goto :loop       ; MOVER.S:535
 :rts:
   return                           ; MOVER.S:537
-:loop:
-  a = *(trloc@0xb600 + x)   ; MOVER.S:109
-  cmp a, *trloc@0xb600    ; MOVER.S:110
-  if ne goto :next       ; MOVER.S:111
-  a = *(trscrn@0xb620 + x)   ; MOVER.S:112
-  cmp a, *trscrn@0xb620    ; MOVER.S:113
-  if eq goto :rts       ; MOVER.S:114
-:next:
-  x -= 1                         ; MOVER.S:116
-  if ne goto :loop       ; MOVER.S:117
-  goto :rts                ; MOVER.S:119
 }
 
 fn trigobj {
@@ -500,10 +489,10 @@ ANIMTRANS:
   call animobj                  ; MOVER.S:641
   x = *tempnt@0x0096        ; MOVER.S:643
   a = *trdirec@0xb640        ; MOVER.S:645
-  if pl goto :1       ; MOVER.S:646
+  if pl goto :1_2       ; MOVER.S:646
   a = #0xff                  ; MOVER.S:648
   patch *]cleanflag = a            ; MOVER.S:649
-:1:
+:1_2:
   *(trdirec@0xb640 + x) = a   ; MOVER.S:651
   x -= 1                         ; MOVER.S:653
   if ne goto :loop       ; MOVER.S:654
@@ -1423,7 +1412,7 @@ fn mobfloor {
   if cc goto ]rts       ; MOVER.S:1746
   a = #-disappeartime                  ; MOVER.S:1748
   *mobvel@0xb690 = a            ; MOVER.S:1749
-]rts:
+]rts_2:
   return                           ; MOVER.S:1751
 }
 

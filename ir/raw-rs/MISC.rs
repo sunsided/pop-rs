@@ -374,6 +374,10 @@ impl Cpu {
                 if self.reg.x != 0x02 {
                     if self.reg.x != 0x03 {
                         if self.reg.x != 0x04 {
+                            let _o: u8 = 0x05;
+                            self.flags.c = self.reg.x >= _o;
+                            self.flags.z = self.reg.x == _o;
+                            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
                             if self.reg.x != 0x05 {
                                 return;
                             }
@@ -408,6 +412,10 @@ impl Cpu {
                 return;
             }
             self.set_a(self.mem[sym::KidStrength]);
+            let _o: u8 = self.mem[sym::MaxKidStr];
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a == self.mem[sym::MaxKidStr] {
                 return;
             }
@@ -584,6 +592,10 @@ impl Cpu {
             return;
         }
         self.getunderft();
+        let _o: u8 = 0x0d;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != 0x0d {
             return;
         }
@@ -596,6 +608,10 @@ impl Cpu {
         self.set_x(self.mem[sym::CharBlockY]);
         self.set_x(self.reg.x.wrapping_add(1));
         self.set_a(self.mem[(sym::BlockTop + self.reg.x as usize) & 0xffff]);
+        let _o: u8 = self.mem[sym::FCharY];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= self.mem[sym::FCharY] {
             return;
         }
@@ -611,77 +627,6 @@ impl Cpu {
         self.set_a(_r as u8);
         self.mem[sym::FCharCL] = self.reg.a;
         self.addreflobj();
-        return;
-    }
-
-    fn BONESRISE(&mut self) {
-        self.set_a(self.mem[sym::level]);
-        if self.reg.a != 0x03 {
-            return;
-        }
-        self.set_a(self.mem[sym::ShadFace]);
-        if self.reg.a != 0x56 {
-            return;
-        }
-        self.set_a(self.mem[sym::VisScrn]);
-        if self.reg.a != 0x01 {
-            return;
-        }
-        self.set_a(self.mem[sym::exitopen]);
-        if self.reg.a == 0x00 {
-            return;
-        }
-        self.set_a(self.mem[sym::KidBlockX]);
-        match self.reg.a {
-            0x02 | 0x03 => {
-                self.set_a(self.mem[sym::VisScrn]);
-                self.set_x(0x05);
-                self.set_y(0x01);
-                self.rdblock();
-                let tmp0 = self.reg.a;
-                self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = 0x01;
-                self.mem[sym::height] = 0x18;
-                self.set_a(0x02);
-                self.markred();
-                self.markwipe();
-                self.set_y(self.reg.y.wrapping_add(1));
-                self.markred();
-                self.markwipe();
-                self.reg.a = tmp0;
-                if self.reg.a != 0x15 {
-                    return;
-                }
-                self.mem[sym::CharScrn] = self.mem[sym::VisScrn];
-                self.set_x(0x01);
-                self.mem[sym::CharBlockY] = self.reg.x;
-                self.mem[sym::CharY] = self.mem[(sym::FloorY + 1 + self.reg.x as usize) & 0xffff];
-                self.set_a(0x05);
-                self.mem[sym::CharBlockX] = self.reg.a;
-                self.getblockej();
-                self.flags.c = false;
-                let _r = (self.reg.a as u16) + (0x0e) as u16 + (self.flags.c as u16);
-                self.flags.c = (_r >> 8) != 0;
-                self.set_a(_r as u8);
-                self.mem[sym::CharX] = self.reg.a;
-                self.mem[sym::CharFace] = 0xff;
-                self.set_a(0x58);
-                self.jumpseq();
-                self.animchar();
-                self.mem[sym::guardprog] = 0x02;
-                self.mem[sym::CharLife] = 0xff;
-                self.mem[sym::OppStrength] = 0x03;
-                self.mem[sym::alertguard] = 0x00;
-                self.mem[sym::refract] = 0x00;
-                self.mem[sym::CharXVel] = 0x00;
-                self.mem[sym::CharYVel] = 0x00;
-                self.mem[sym::CharSword] = 0x02;
-                self.set_a(0x04);  // skeleton
-                self.mem[sym::CharID] = self.reg.a;
-                self.SaveShad();
-                return;
-            }
-            _ => {}
-        }
         return;
     }
 
@@ -733,6 +678,96 @@ impl Cpu {
         self.set_a(0x01);
         self.mem[sym::KidStrength] = self.reg.a;
         self.markmeters();
+        return;
+    }
+
+    fn BONESRISE(&mut self) {
+        self.set_a(self.mem[sym::level]);
+        let _o: u8 = 0x03;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x03 {
+            return;
+        }
+        self.set_a(self.mem[sym::ShadFace]);
+        let _o: u8 = 0x56;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x56 {
+            return;
+        }
+        self.set_a(self.mem[sym::VisScrn]);
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x01 {
+            return;
+        }
+        self.set_a(self.mem[sym::exitopen]);
+        if self.reg.a == 0x00 {
+            return;
+        }
+        self.set_a(self.mem[sym::KidBlockX]);
+        if self.reg.a != 0x02 {
+            let _o: u8 = 0x03;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0x03 {
+                return;
+            }
+        }
+        self.set_a(self.mem[sym::VisScrn]);
+        self.set_x(0x05);
+        self.set_y(0x01);
+        self.rdblock();
+        let tmp0 = self.reg.a;
+        self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = 0x01;
+        self.mem[sym::height] = 0x18;
+        self.set_a(0x02);
+        self.markred();
+        self.markwipe();
+        self.set_y(self.reg.y.wrapping_add(1));
+        self.markred();
+        self.markwipe();
+        self.reg.a = tmp0;
+        let _o: u8 = 0x15;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x15 {
+            return;
+        }
+        self.mem[sym::CharScrn] = self.mem[sym::VisScrn];
+        self.set_x(0x01);
+        self.mem[sym::CharBlockY] = self.reg.x;
+        self.mem[sym::CharY] = self.mem[(sym::FloorY + 1 + self.reg.x as usize) & 0xffff];
+        self.set_a(0x05);
+        self.mem[sym::CharBlockX] = self.reg.a;
+        self.getblockej();
+        self.flags.c = false;
+        let _r = (self.reg.a as u16) + (0x0e) as u16 + (self.flags.c as u16);
+        self.flags.c = (_r >> 8) != 0;
+        self.set_a(_r as u8);
+        self.mem[sym::CharX] = self.reg.a;
+        self.mem[sym::CharFace] = 0xff;
+        self.set_a(0x58);
+        self.jumpseq();
+        self.animchar();
+        self.mem[sym::guardprog] = 0x02;
+        self.mem[sym::CharLife] = 0xff;
+        self.mem[sym::OppStrength] = 0x03;
+        self.mem[sym::alertguard] = 0x00;
+        self.mem[sym::refract] = 0x00;
+        self.mem[sym::CharXVel] = 0x00;
+        self.mem[sym::CharYVel] = 0x00;
+        self.mem[sym::CharSword] = 0x02;
+        self.set_a(0x04);  // skeleton
+        self.mem[sym::CharID] = self.reg.a;
+        self.SaveShad();
         return;
     }
 
@@ -826,7 +861,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a == 0x18 {
-                        pc = 34;
+                        pc = 32;
                     } else {
                         pc = 1;
                     }
@@ -1155,7 +1190,7 @@ impl Cpu {
                     }
                 }
                 31 => {
-                    pc = 34;
+                    pc = 32;
                 }
                 32 => {
                     return;
@@ -1179,7 +1214,7 @@ impl Cpu {
                 36 => {
                     self.set_a(0x00);
                     self.mem[sym::EnemyAlert] = self.reg.a;
-                    pc = 34;
+                    pc = 32;
                 }
                 _ => unreachable!(),
             }

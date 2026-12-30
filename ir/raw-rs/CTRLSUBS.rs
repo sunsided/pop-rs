@@ -226,6 +226,10 @@ impl Cpu {
             if self.reg.a < 0x0a {
                 self.set_a(self.mem[sym::tempblocky]);
                 if (self.reg.a as i8) >= 0 {
+                    let _o: u8 = 0x03;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a < 0x03 {
                         return;
                     }
@@ -681,6 +685,7 @@ impl Cpu {
         self.set_y(self.mem[sym::tempblocky]);
         if (self.reg.y as i8) < 0 {
             self.set_y(self.mem[sym::tempblockx]);
+            self.flags.c = true;
             return;
         }
         if self.reg.y < 0x03 {
@@ -691,10 +696,12 @@ impl Cpu {
                 self.flags.c = (_r >> 8) != 0;
                 self.set_a(_r as u8);
                 self.set_y(self.reg.a);
+                self.flags.c = false;
                 return;
             }
         }
         self.set_y(0x1e);
+        self.flags.c = true;
         return;
     }
 
@@ -910,6 +917,10 @@ impl Cpu {
     fn SETUPSWORD(&mut self) {
         'b5: {
             self.set_a(self.mem[sym::CharID]);
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a == 0x02 {
                 self.set_a(self.mem[sym::CharLife]);
                 if (self.reg.a as i8) < 0 {
@@ -917,7 +928,15 @@ impl Cpu {
                 }
             }
             self.set_a(self.mem[sym::CharPosn]);
+            let _o: u8 = 0xe5;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a >= 0xe5 {
+                let _o: u8 = 0xee;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a < 0xee {
                     break 'b5;
                 }
@@ -1215,7 +1234,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a < 0x4e {
-                        pc = 15;
+                        pc = 5;
                     } else {
                         pc = 4;
                     }
@@ -1273,7 +1292,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x06 {
-                        pc = 15;
+                        pc = 5;
                     } else {
                         pc = 10;
                     }
@@ -1309,7 +1328,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a == self.mem[sym::leftblock] {
-                        pc = 15;
+                        pc = 5;
                     } else {
                         pc = 14;
                     }
@@ -1340,6 +1359,10 @@ impl Cpu {
         self.set_a(0x02);
         self.markhalf();
         self.set_a(self.mem[sym::topblock]);
+        let _o: u8 = self.mem[sym::bottomblock];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == self.mem[sym::bottomblock] {
             return;
         }
@@ -1641,52 +1664,109 @@ impl Cpu {
     }
 
     fn CMPSPACE(&mut self) {
-        match self.reg.a {
-            0x00 | 0x09 | 0x0c | 0x14 => {
-                self.set_a(0x00);
-                return;
+        let _o: u8 = 0x00;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x00 {
+            let _o: u8 = 0x09;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0x09 {
+                let _o: u8 = 0x0c;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x0c {
+                    let _o: u8 = 0x14;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x14 {
+                        let _o: u8 = 0x1a;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x1a {
+                            self.set_a(0x01);
+                            return;
+                        }
+                    }
+                }
             }
-            _ => {}
-        }
-        if self.reg.a < 0x1a {
-            self.set_a(0x01);
-            return;
         }
         self.set_a(0x00);
         return;
     }
 
     fn CMPBARR(&mut self) {
-        match self.reg.a {
-            0x07 | 0x0c | 0x04 => {
-                self.set_a(0x01);  // panel/gate
-                return;
+        let _o: u8 = 0x07;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x07 {
+            let _o: u8 = 0x0c;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0x0c {
+                let _o: u8 = 0x04;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x04 {
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x0d {
+                        let _o: u8 = 0x12;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x12 {
+                            let _o: u8 = 0x14;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a != 0x14 {
+                                self.set_a(0x00);
+                                return;
+                            }
+                            self.set_a(0x04);  // block
+                            return;
+                        }
+                    }
+                    self.set_a(0x03);  // mirror/slicer
+                    return;
+                }
             }
-            _ => {}
         }
-        match self.reg.a {
-            0x0d | 0x12 => {
-                self.set_a(0x03);  // mirror/slicer
-                return;
-            }
-            _ => {}
-        }
-        if self.reg.a != 0x14 {
-            self.set_a(0x00);
-            return;
-        }
-        self.set_a(0x04);  // block
+        self.set_a(0x01);  // panel/gate
         return;
     }
 
     fn CMPWALL(&mut self) {
         'b5: {
+            let _o: u8 = 0x14;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a != 0x14 {
                 self.set_x(self.mem[sym::CharFace]);
                 if (self.reg.x as i8) < 0 {
+                    let _o: u8 = 0x07;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a == 0x07 {
                         break 'b5;
                     } else {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                         if self.reg.a == 0x0c {
                             break 'b5;
                         }
@@ -1767,11 +1847,15 @@ impl Cpu {
 
     fn usealtsets(&mut self) {
         self.set_x(self.mem[sym::CharID]);
-        match self.reg.x {
-            0x00 | 0x18 => {
-                return;
-            }
-            _ => {}
+        if self.reg.x == 0x00 {
+            return;
+        }
+        let _o: u8 = 0x18;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.x == 0x18 {
+            return;
         }
         if self.reg.x >= 0x05 {
             self.set_a(self.mem[sym::CharPosn]);
@@ -1780,6 +1864,10 @@ impl Cpu {
         }
         self.set_a(self.mem[sym::CharPosn]);
         if self.reg.x >= 0x02 {
+            let _o: u8 = 0x66;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a < 0x66 {
                 return;
             }
@@ -1790,9 +1878,17 @@ impl Cpu {
                 self.set_a(_r as u8);
             }
         }
+        let _o: u8 = 0x96;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0x96 {
             return;
         }
+        let _o: u8 = 0xbe;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0xbe {
             return;
         }
@@ -1806,10 +1902,15 @@ impl Cpu {
 
     fn MARKRED(&mut self) {
         if self.flags.c {
+            let _o: u8 = 0x0a;
+            self.flags.c = self.reg.y >= _o;
+            self.flags.z = self.reg.y == _o;
+            self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
             if self.reg.y >= 0x0a {
                 return;
             }
             self.mem[(sym::topbuf + self.reg.y as usize) & 0xffff] = self.reg.a;
+            self.flags.c = true;
             return;
         }
         self.mem[(sym::redbuf + self.reg.y as usize) & 0xffff] = self.reg.a;
@@ -1847,15 +1948,21 @@ impl Cpu {
         let _v = self.stack.pop().expect("pla on empty stack");
         self.set_a(_v);
         self.mem[(sym::wipebuf + self.reg.y as usize) & 0xffff] = self.reg.a;
+        self.flags.c = false;
         return;
     }
 
     fn MARKMOVE(&mut self) {
         if self.flags.c {
+            let _o: u8 = 0x0a;
+            self.flags.c = self.reg.y >= _o;
+            self.flags.z = self.reg.y == _o;
+            self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
             if self.reg.y >= 0x0a {
                 return;
             }
             self.mem[(sym::topbuf + self.reg.y as usize) & 0xffff] = self.reg.a;
+            self.flags.c = true;
             return;
         }
         self.mem[(sym::movebuf + self.reg.y as usize) & 0xffff] = self.reg.a;
@@ -1876,10 +1983,15 @@ impl Cpu {
 
     fn MARKHALF(&mut self) {
         if self.flags.c {
+            let _o: u8 = 0x0a;
+            self.flags.c = self.reg.y >= _o;
+            self.flags.z = self.reg.y == _o;
+            self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
             if self.reg.y >= 0x0a {
                 return;
             }
             self.mem[(sym::topbuf + self.reg.y as usize) & 0xffff] = self.reg.a;
+            self.flags.c = true;
             return;
         }
         self.mem[(sym::halfbuf + self.reg.y as usize) & 0xffff] = self.reg.a;
@@ -1919,7 +2031,15 @@ impl Cpu {
             self.set_a(self.mem[((self.mem[sym::BlueSpec] as usize | (self.mem[sym::BlueSpec + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
             self.mem[sym::tempstate] = self.reg.a;
             self.set_a(self.mem[sym::blockid]);
+            let _o: u8 = 0x14;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a != 0x14 {
+                let _o: u8 = 0x0c;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a == 0x0c {
                     let _o: u8 = self.mem[sym::CharFace];
                     self.flags.z = (self.reg.a & _o) == 0;
@@ -1931,6 +2051,10 @@ impl Cpu {
                 self.cmpspace();
                 if self.flags.z {
                     self.set_a(self.mem[sym::ztemp]);
+                    let _o: u8 = 0x0b;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a == 0x0b {
                         let _o: u8 = self.mem[sym::tempstate];
                         self.flags.z = (self.reg.a & _o) == 0;
@@ -1939,6 +2063,10 @@ impl Cpu {
                             break 'b10;
                         }
                     }
+                    let _o: u8 = 0x07;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a == 0x07 {
                         let _o: u8 = self.mem[sym::CharFace];
                         self.flags.z = (self.reg.a & _o) == 0;
@@ -2211,6 +2339,10 @@ impl Cpu {
 
     fn GETOPDIST(&mut self) {
         self.set_a(self.mem[sym::CharScrn]);
+        let _o: u8 = self.mem[sym::OpScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != self.mem[sym::OpScrn] {
             self.set_x(0x7f);  // arbitrary large dist.
         } else {
@@ -2257,6 +2389,10 @@ impl Cpu {
             self.set_a(self.reg.a ^ self.mem[sym::OpFace]);
             if (self.reg.a as i8) < 0 {
                 self.set_a(self.reg.x);
+                let _o: u8 = 0x72;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a < 0x72 {
                     self.flags.c = false;
                     let _r = (self.reg.a as u16) + (0x0d) as u16 + (self.flags.c as u16);

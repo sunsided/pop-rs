@@ -63,9 +63,9 @@ ShadowProg:
   tail_call ShadLevel4                ; AUTO.S:230
 :0:
   cmp a, #0x05              ; AUTO.S:232
-  if ne goto :1       ; AUTO.S:233
+  if ne goto :1_2       ; AUTO.S:233
   tail_call ShadLevel5                ; AUTO.S:234
-:1:
+:1_2:
   cmp a, #0x06              ; AUTO.S:236
   if ne goto :2       ; AUTO.S:237
   tail_call ShadLevel6                ; AUTO.S:238
@@ -98,18 +98,6 @@ fn ShadowProg {
 :3:
 ]rts:
   return                           ; AUTO.S:244
-}
-
-fn SkelProg {
-  a = #0x02                  ; AUTO.S:434
-  *CharSword@0x004e = a            ; AUTO.S:435
-  tail_call GuardProg                ; AUTO.S:436
-}
-
-fn VizierProg {
-  tail_call GuardProg                ; AUTO.S:442
-KidProg:
-  tail_call GuardProg                ; AUTO.S:450
 }
 
 fn ShadLevel6 {
@@ -261,8 +249,20 @@ fn FinalShad {
   call SaveKid                  ; AUTO.S:425
   tail_call VanishChar                ; AUTO.S:426
 :wait:
-]rts:
+]rts_2:
   return                           ; AUTO.S:428
+}
+
+fn SkelProg {
+  a = #0x02                  ; AUTO.S:434
+  *CharSword@0x004e = a            ; AUTO.S:435
+  tail_call GuardProg                ; AUTO.S:436
+}
+
+fn VizierProg {
+  tail_call GuardProg                ; AUTO.S:442
+KidProg:
+  tail_call GuardProg                ; AUTO.S:450
 }
 
 fn KidProg {
@@ -833,21 +833,21 @@ CUTCHECK:
   a = *CUTTIMER@0x0028        ; AUTO.S:1231
   if eq goto :ok       ; AUTO.S:1232
   *CUTTIMER@0x0028 -= 1                         ; AUTO.S:1234
-]rts:
+]rts_2:
   return                           ; AUTO.S:1235
 :ok:
   call LoadKid                  ; AUTO.S:1238
   call setupchar                  ; AUTO.S:1239
   call getedges                  ; AUTO.S:1240
   call cutchar                  ; AUTO.S:1241
-  if mi goto ]rts       ; AUTO.S:1242
+  if mi goto ]rts_2       ; AUTO.S:1242
   *]cutdir@0x00ec = a            ; AUTO.S:1243
   call SaveKid                  ; AUTO.S:1245
   a = *CharScrn@0x004b        ; AUTO.S:1247
   *cutscrn@0x00a6 = a            ; AUTO.S:1248
   a = *ShadFace@0x0063        ; AUTO.S:1250
   cmp a, #0x56              ; AUTO.S:1251
-  if eq goto ]rts       ; AUTO.S:1252
+  if eq goto ]rts_2       ; AUTO.S:1252
   a = *ShadLife@0x006f        ; AUTO.S:1261
   if pl goto :update       ; AUTO.S:1262
   a = *ShadSword@0x006e        ; AUTO.S:1264
@@ -865,13 +865,13 @@ CUTCHECK:
   cmp a, #0x01              ; AUTO.S:1283
   if eq goto :right       ; AUTO.S:1284
   cmp a, #0x02              ; AUTO.S:1285
-  if eq goto :up       ; AUTO.S:1286
-:down:
+  if eq goto :up_2       ; AUTO.S:1286
+:down_2:
   a = *ShadBlockY@0x0065        ; AUTO.S:1288
   cmp a, #0x03              ; AUTO.S:1289
   if cs goto :transfer       ; AUTO.S:1290
   if cc goto :update       ; AUTO.S:1291
-:up:
+:up_2:
   a = *ShadBlockY@0x0065        ; AUTO.S:1293
   if mi goto :transfer       ; AUTO.S:1294
   if pl goto :update       ; AUTO.S:1295
@@ -890,7 +890,7 @@ CUTCHECK:
   tail_call updateguard                ; AUTO.S:1312
 }
 
-fn :endpb  (aka CUTCHECK) {
+fn CUTCHECK  (aka :endpb) {
   a = *CUTTIMER@0x0028        ; AUTO.S:1231
   if eq goto :ok       ; AUTO.S:1232
   *CUTTIMER@0x0028 -= 1                         ; AUTO.S:1234
@@ -1407,7 +1407,7 @@ AddNormalGd:
 :4:
   *CharID@0x004d = a            ; AUTO.S:1863
   a = *(GdStartSeqH-1@0xbfbe + x)   ; AUTO.S:1865
-  if ne goto :1       ; AUTO.S:1866
+  if ne goto :1_2       ; AUTO.S:1866
   a = *CharID@0x004d        ; AUTO.S:1868
   cmp a, #0x04              ; AUTO.S:1869
   if ne goto :5       ; AUTO.S:1870
@@ -1422,7 +1422,7 @@ AddNormalGd:
 :6:
   call jumpseq                  ; AUTO.S:1878
   goto :2                ; AUTO.S:1879
-:1:
+:1_2:
   *CharSeq+1@0x004a = a            ; AUTO.S:1881
   a = *(GdStartSeqL-1@0xbf8e + x)   ; AUTO.S:1882
   *CharSeq@0x0049 = a            ; AUTO.S:1883
@@ -1469,7 +1469,7 @@ AddNormalGd:
   tail_call SaveShad                ; AUTO.S:1936
 }
 
-fn :not5  (aka AddNormalGd) {
+fn AddNormalGd  (aka :not5) {
   x = *VisScrn@0x00cb        ; AUTO.S:1831
   a = *(GdStartBlock-1@0xbf46 + x)   ; AUTO.S:1832
   cmp a, #0x1e              ; AUTO.S:1833

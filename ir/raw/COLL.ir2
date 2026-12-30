@@ -193,9 +193,11 @@ fn getleftbar {
   a = *blockedge@0x00c2        ; COLL.S:351
   c = 0                            ; COLL.S:352
   a = a + *(BarL@0x007b + y) + c   ; COLL.S:353
+  c = 1                            ; COLL.S:354
   return                           ; COLL.S:355
 :clear:
   a = #0xff                  ; COLL.S:357
+  c = 0                            ; COLL.S:358
   return                           ; COLL.S:359
 }
 
@@ -209,9 +211,11 @@ fn getrightbar {
   a = a + #0x0d + c              ; COLL.S:377
   c = 1                            ; COLL.S:378
   a = a - *(BarR@0x007c + y) - (1 - c)   ; COLL.S:379
+  c = 1                            ; COLL.S:380
   return                           ; COLL.S:381
 :clear:
   a = #0x00                  ; COLL.S:383
+  c = 0                            ; COLL.S:384
 ]rts:
   return                           ; COLL.S:385
 }
@@ -304,6 +308,7 @@ fn checkcoll1 {
 }
 
 fn CHECKCOLL {
+  cmp a, #flask              ; COLL.S:528
   if a == #flask goto :no  ; COLL.S:529
   if a == #gate goto :gate  ; COLL.S:532
   if a == #slicer goto :slicer  ; COLL.S:535
@@ -408,11 +413,11 @@ AirBump:
   call addcharx                  ; COLL.S:687
   *CharX@0x0041 = a            ; COLL.S:688
   a = *CharAction@0x0046        ; COLL.S:690
-  if a != #0x04 goto :3  ; COLL.S:692
+  if a != #0x04 goto :3_2  ; COLL.S:692
   a = #0x00                  ; COLL.S:694
   *CharXVel@0x0047 = a            ; COLL.S:695
   if eq goto :smackwall       ; COLL.S:696
-:3:
+:3_2:
   a = #bumpfall                  ; COLL.S:698
   call jumpseq                  ; COLL.S:699
   call animchar                  ; COLL.S:700
@@ -447,7 +452,7 @@ BumpSound:
   tail_call addsound                ; COLL.S:708
 }
 
-fn :smackwall  (aka BumpSound) {
+fn BumpSound  (aka :smackwall) {
   a = #0x01                  ; COLL.S:705
   *alertguard@0x00e4 = a            ; COLL.S:706
   a = #SmackWall                  ; COLL.S:707
@@ -633,7 +638,7 @@ DBarr:
   a = *CDLeftEj@0x00be        ; COLL.S:979
   c = 1                            ; COLL.S:980
   a = a - *ztemp@0x00e9 - (1 - c) ; COLL.S:981
-]rts:
+]rts_2:
   return                           ; COLL.S:983
 }
 
@@ -812,6 +817,7 @@ fn ANIMCHAR  (aka :next) {
 
 fn GoneUpstairs {
   a = *level@0x03f4        ; COLL.S:1163
+  cmp a, #0x0d              ; COLL.S:1164
   if a == #0x0d goto :ok  ; COLL.S:1165
   if a != #0x04 goto :1  ; COLL.S:1167
 :3:
@@ -1101,6 +1107,7 @@ fn :slice  (aka ]slice) {
   *(BlueSpec@0x0026)[y] = a   ; COLL.S:1226
 :cont:
   a = *CharPosn@0x0040        ; COLL.S:1228
+  cmp a, #0xb2              ; COLL.S:1229
   if a == #0xb2 goto ]rts  ; COLL.S:1230
   a = *tempblockx@0x0091        ; COLL.S:1232
   call getblockej                  ; COLL.S:1233

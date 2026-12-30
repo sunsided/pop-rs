@@ -86,6 +86,7 @@ pub fn MOVEMUSIC(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "moveauxlc")]
 pub fn MOVEAUXLC(cpu: &mut Cpu) {
     cpu.mem[sym::ALTZPon] = cpu.reg.a;
     let _o: u8 = cpu.mem[sym::RWBANK2];
@@ -117,6 +118,7 @@ pub fn MOVEAUXLC(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "firstguard")]
 pub fn FIRSTGUARD(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::EnemyAlert]);
     if cpu.reg.a < 0x02 {
@@ -180,12 +182,14 @@ pub fn Mark1(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "markmeters")]
 pub fn MARKMETERS(cpu: &mut Cpu) {
     MARKKIDMETER(cpu);
     MARKOPPMETER(cpu);
     return;
 }
 
+#[doc(alias = "MarkKidMeter")]
 pub fn MARKKIDMETER(cpu: &mut Cpu) {
     cpu.set_y(0x14);
     if cpu.reg.y != 0x00 {
@@ -200,6 +204,7 @@ pub fn MARKKIDMETER(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "MarkOppMeter")]
 pub fn MARKOPPMETER(cpu: &mut Cpu) {
     cpu.set_y(0x1c);
     if cpu.reg.y != 0x00 {
@@ -209,6 +214,7 @@ pub fn MARKOPPMETER(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "potioneffect")]
 pub fn POTIONEFFECT(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::CharID]);
     if cpu.reg.a != 0x00 {
@@ -223,6 +229,10 @@ pub fn POTIONEFFECT(cpu: &mut Cpu) {
             if cpu.reg.x != 0x02 {
                 if cpu.reg.x != 0x03 {
                     if cpu.reg.x != 0x04 {
+                        let _o: u8 = 0x05;
+                        cpu.flags.c = cpu.reg.x >= _o;
+                        cpu.flags.z = cpu.reg.x == _o;
+                        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
                         if cpu.reg.x != 0x05 {
                             return;
                         }
@@ -257,6 +267,10 @@ pub fn POTIONEFFECT(cpu: &mut Cpu) {
             return;
         }
         cpu.set_a(cpu.mem[sym::KidStrength]);
+        let _o: u8 = cpu.mem[sym::MaxKidStr];
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a == cpu.mem[sym::MaxKidStr] {
             return;
         }
@@ -279,6 +293,7 @@ pub fn POTIONEFFECT(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "mouserescue")]
 pub fn MOUSERESCUE(cpu: &mut Cpu) {
     crate::ctrlsubs::LOADKID(cpu);
     cpu.mem[sym::CharID] = 0x18;
@@ -296,6 +311,7 @@ pub fn MOUSERESCUE(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "StabChar")]
 pub fn STABCHAR(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::CharLife]);
     if (cpu.reg.a as i8) >= 0 {
@@ -311,7 +327,7 @@ pub fn STABCHAR(cpu: &mut Cpu) {
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a != 0x02 {
                     cpu.set_a(0x64);
-                    crate::ext::decstr(cpu);
+                    DECSTR(cpu);
                     cpu.set_a(0x55);  // dropdead?
                 } else {
                     cpu.set_a(cpu.mem[sym::CharID]);
@@ -323,7 +339,7 @@ pub fn STABCHAR(cpu: &mut Cpu) {
                         break 'b12;
                     } else {
                         cpu.set_a(0x01);
-                        crate::ext::decstr(cpu);
+                        DECSTR(cpu);
                         if !cpu.flags.z {
                             break 'b12;
                         } else {
@@ -389,6 +405,7 @@ pub fn STABCHAR(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "unholy")]
 pub fn UNHOLY(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::level]);
     let _o: u8 = 0x0c;
@@ -420,10 +437,11 @@ pub fn UNHOLY(cpu: &mut Cpu) {
     cpu.set_a(0x05);
     crate::specialk::ADDSOUND(cpu);
     cpu.set_a(0x64);
-    crate::ext::decstr(cpu);
+    DECSTR(cpu);
     return;
 }
 
+#[doc(alias = "reflection")]
 pub fn REFLECTION(cpu: &mut Cpu) {
     crate::ctrlsubs::LOADKID(cpu);
     crate::ctrlsubs::GETFRAMEINFO(cpu);
@@ -433,6 +451,10 @@ pub fn REFLECTION(cpu: &mut Cpu) {
         return;
     }
     crate::ctrlsubs::GETUNDERFT(cpu);
+    let _o: u8 = 0x0d;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a != 0x0d {
         return;
     }
@@ -445,6 +467,10 @@ pub fn REFLECTION(cpu: &mut Cpu) {
     cpu.set_x(cpu.mem[sym::CharBlockY]);
     cpu.set_x(cpu.reg.x.wrapping_add(1));
     cpu.set_a(cpu.mem[(sym::BlockTop + cpu.reg.x as usize) & 0xffff]);
+    let _o: u8 = cpu.mem[sym::FCharY];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a >= cpu.mem[sym::FCharY] {
         return;
     }
@@ -460,77 +486,6 @@ pub fn REFLECTION(cpu: &mut Cpu) {
     cpu.set_a(_r as u8);
     cpu.mem[sym::FCharCL] = cpu.reg.a;
     crate::ctrlsubs::ADDREFLOBJ(cpu);
-    return;
-}
-
-pub fn BONESRISE(cpu: &mut Cpu) {
-    cpu.set_a(cpu.mem[sym::level]);
-    if cpu.reg.a != 0x03 {
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::ShadFace]);
-    if cpu.reg.a != 0x56 {
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::VisScrn]);
-    if cpu.reg.a != 0x01 {
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::exitopen]);
-    if cpu.reg.a == 0x00 {
-        return;
-    }
-    cpu.set_a(cpu.mem[sym::KidBlockX]);
-    match cpu.reg.a {
-        0x02 | 0x03 => {
-            cpu.set_a(cpu.mem[sym::VisScrn]);
-            cpu.set_x(0x05);
-            cpu.set_y(0x01);
-            crate::ctrlsubs::RDBLOCK(cpu);
-            let tmp0 = cpu.reg.a;
-            cpu.mem[((cpu.mem[sym::BlueType] as usize | (cpu.mem[sym::BlueType + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff] = 0x01;
-            cpu.mem[sym::height] = 0x18;
-            cpu.set_a(0x02);
-            crate::ctrlsubs::MARKRED(cpu);
-            crate::ctrlsubs::MARKWIPE(cpu);
-            cpu.set_y(cpu.reg.y.wrapping_add(1));
-            crate::ctrlsubs::MARKRED(cpu);
-            crate::ctrlsubs::MARKWIPE(cpu);
-            cpu.reg.a = tmp0;
-            if cpu.reg.a != 0x15 {
-                return;
-            }
-            cpu.mem[sym::CharScrn] = cpu.mem[sym::VisScrn];
-            cpu.set_x(0x01);
-            cpu.mem[sym::CharBlockY] = cpu.reg.x;
-            cpu.mem[sym::CharY] = cpu.mem[(sym::FloorY + 1 + cpu.reg.x as usize) & 0xffff];
-            cpu.set_a(0x05);
-            cpu.mem[sym::CharBlockX] = cpu.reg.a;
-            crate::ctrlsubs::GETBLOCKEJ(cpu);
-            cpu.flags.c = false;
-            let _r = (cpu.reg.a as u16) + (0x0e) as u16 + (cpu.flags.c as u16);
-            cpu.flags.c = (_r >> 8) != 0;
-            cpu.set_a(_r as u8);
-            cpu.mem[sym::CharX] = cpu.reg.a;
-            cpu.mem[sym::CharFace] = 0xff;
-            cpu.set_a(0x58);
-            crate::ctrlsubs::JUMPSEQ(cpu);
-            crate::coll::ANIMCHAR(cpu);
-            cpu.mem[sym::guardprog] = 0x02;
-            cpu.mem[sym::CharLife] = 0xff;
-            cpu.mem[sym::OppStrength] = 0x03;
-            cpu.mem[sym::alertguard] = 0x00;
-            cpu.mem[sym::refract] = 0x00;
-            cpu.mem[sym::CharXVel] = 0x00;
-            cpu.mem[sym::CharYVel] = 0x00;
-            cpu.mem[sym::CharSword] = 0x02;
-            cpu.set_a(0x04);  // skeleton
-            cpu.mem[sym::CharID] = cpu.reg.a;
-            crate::ctrlsubs::SAVESHAD(cpu);
-            return;
-        }
-        _ => {}
-    }
     return;
 }
 
@@ -581,10 +536,102 @@ pub fn CreateShad(cpu: &mut Cpu) {
     cpu.mem[sym::OppStrength] = cpu.mem[sym::MaxKidStr];
     cpu.set_a(0x01);
     cpu.mem[sym::KidStrength] = cpu.reg.a;
-    crate::ext::markmeters(cpu);
+    MARKMETERS(cpu);
     return;
 }
 
+#[doc(alias = "bonesrise")]
+pub fn BONESRISE(cpu: &mut Cpu) {
+    cpu.set_a(cpu.mem[sym::level]);
+    let _o: u8 = 0x03;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x03 {
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::ShadFace]);
+    let _o: u8 = 0x56;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x56 {
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::VisScrn]);
+    let _o: u8 = 0x01;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x01 {
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::exitopen]);
+    if cpu.reg.a == 0x00 {
+        return;
+    }
+    cpu.set_a(cpu.mem[sym::KidBlockX]);
+    if cpu.reg.a != 0x02 {
+        let _o: u8 = 0x03;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a != 0x03 {
+            return;
+        }
+    }
+    cpu.set_a(cpu.mem[sym::VisScrn]);
+    cpu.set_x(0x05);
+    cpu.set_y(0x01);
+    crate::ctrlsubs::RDBLOCK(cpu);
+    let tmp0 = cpu.reg.a;
+    cpu.mem[((cpu.mem[sym::BlueType] as usize | (cpu.mem[sym::BlueType + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff] = 0x01;
+    cpu.mem[sym::height] = 0x18;
+    cpu.set_a(0x02);
+    crate::ctrlsubs::MARKRED(cpu);
+    crate::ctrlsubs::MARKWIPE(cpu);
+    cpu.set_y(cpu.reg.y.wrapping_add(1));
+    crate::ctrlsubs::MARKRED(cpu);
+    crate::ctrlsubs::MARKWIPE(cpu);
+    cpu.reg.a = tmp0;
+    let _o: u8 = 0x15;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x15 {
+        return;
+    }
+    cpu.mem[sym::CharScrn] = cpu.mem[sym::VisScrn];
+    cpu.set_x(0x01);
+    cpu.mem[sym::CharBlockY] = cpu.reg.x;
+    cpu.mem[sym::CharY] = cpu.mem[(sym::FloorY + 1 + cpu.reg.x as usize) & 0xffff];
+    cpu.set_a(0x05);
+    cpu.mem[sym::CharBlockX] = cpu.reg.a;
+    crate::ctrlsubs::GETBLOCKEJ(cpu);
+    cpu.flags.c = false;
+    let _r = (cpu.reg.a as u16) + (0x0e) as u16 + (cpu.flags.c as u16);
+    cpu.flags.c = (_r >> 8) != 0;
+    cpu.set_a(_r as u8);
+    cpu.mem[sym::CharX] = cpu.reg.a;
+    cpu.mem[sym::CharFace] = 0xff;
+    cpu.set_a(0x58);
+    crate::ctrlsubs::JUMPSEQ(cpu);
+    crate::coll::ANIMCHAR(cpu);
+    cpu.mem[sym::guardprog] = 0x02;
+    cpu.mem[sym::CharLife] = 0xff;
+    cpu.mem[sym::OppStrength] = 0x03;
+    cpu.mem[sym::alertguard] = 0x00;
+    cpu.mem[sym::refract] = 0x00;
+    cpu.mem[sym::CharXVel] = 0x00;
+    cpu.mem[sym::CharYVel] = 0x00;
+    cpu.mem[sym::CharSword] = 0x02;
+    cpu.set_a(0x04);  // skeleton
+    cpu.mem[sym::CharID] = cpu.reg.a;
+    crate::ctrlsubs::SAVESHAD(cpu);
+    return;
+}
+
+#[doc(alias = "decstr")]
 pub fn DECSTR(cpu: &mut Cpu) {
     cpu.set_x(cpu.mem[sym::CharID]);
     if cpu.reg.x != 0x00 {
@@ -635,6 +682,7 @@ pub fn killopp(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "DoSaveGame")]
 pub fn DOSAVEGAME(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::level]);
     if cpu.reg.a >= 0x03 {
@@ -651,6 +699,7 @@ pub fn DOSAVEGAME(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "LoadLevelX")]
 pub fn LOADLEVELX(cpu: &mut Cpu) {
     cpu.mem[sym::bluepTRK] = cpu.mem[(sym::bluepTRKlst + cpu.reg.x as usize) & 0xffff];
     cpu.mem[sym::bluepREG] = cpu.mem[(sym::bluepREGlst + cpu.reg.x as usize) & 0xffff];
@@ -664,6 +713,7 @@ pub fn LOADLEVELX(cpu: &mut Cpu) {
     return;
 }
 
+#[doc(alias = "checkalert")]
 pub fn CHECKALERT(cpu: &mut Cpu) {
     let mut pc: u32 = 0;
     loop {
@@ -675,7 +725,7 @@ pub fn CHECKALERT(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a == 0x18 {
-                    pc = 34;
+                    pc = 32;
                 } else {
                     pc = 1;
                 }
@@ -1004,7 +1054,7 @@ pub fn CHECKALERT(cpu: &mut Cpu) {
                 }
             }
             31 => {
-                pc = 34;
+                pc = 32;
             }
             32 => {
                 return;
@@ -1028,13 +1078,14 @@ pub fn CHECKALERT(cpu: &mut Cpu) {
             36 => {
                 cpu.set_a(0x00);
                 cpu.mem[sym::EnemyAlert] = cpu.reg.a;
-                pc = 34;
+                pc = 32;
             }
             _ => unreachable!(),
         }
     }
 }
 
+#[doc(alias = "dispversion")]
 pub fn DISPVERSION(cpu: &mut Cpu) {
     let mut pc: u32 = 0;
     loop {

@@ -197,7 +197,7 @@ pub fn hitflr(cpu: &mut Cpu) {
             }
             11 => {
                 cpu.set_a(0x64);
-                crate::ext::decstr(cpu);
+                crate::misc::DECSTR(cpu);
                 pc = 12;
             }
             12 => {
@@ -235,7 +235,7 @@ pub fn hitflr(cpu: &mut Cpu) {
             }
             15 => {
                 cpu.set_a(0x01);
-                crate::ext::decstr(cpu);
+                crate::misc::DECSTR(cpu);
                 if cpu.flags.z {
                     pc = 12;
                 } else {
@@ -384,14 +384,14 @@ pub fn onground(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a != 0x14 {
-                    pc = 21;
+                    pc = 3;
                 } else {
                     pc = 2;
                 }
             }
             2 => {
                 InsideBlock(cpu);
-                pc = 21;
+                pc = 3;
             }
             3 => {
                 crate::ctrlsubs::CMPSPACE(cpu);
@@ -705,8 +705,8 @@ pub fn onground(cpu: &mut Cpu) {
     }
 }
 
-#[doc(alias = "startfall")]
-pub fn _3ano(cpu: &mut Cpu) {
+#[doc(alias = ":no")]
+pub fn startfall(cpu: &mut Cpu) {
     let mut pc: u32 = 0;
     loop {
         match pc {
@@ -1175,6 +1175,10 @@ pub fn GENCTRL(cpu: &mut Cpu) {
                                     return;
                                 }
                             }
+                            let _o: u8 = 0x6d;
+                            cpu.flags.c = cpu.reg.x >= _o;
+                            cpu.flags.z = cpu.reg.x == _o;
+                            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
                             if cpu.reg.x == 0x6d {
                                 crouching(cpu);
                                 return;
@@ -1194,13 +1198,22 @@ pub fn GENCTRL(cpu: &mut Cpu) {
     }
     cpu.set_a(cpu.mem[sym::CharPosn]);
     match cpu.reg.a {
-        0x0f | 0xa6 | 0x9e | 0xab => {
+        0x0f | 0xa6 | 0x9e => {
             cpu.set_a(0x47);
             crate::ctrlsubs::JUMPSEQ(cpu);
             return;
         }
         _ => {}
     }
+    let _o: u8 = 0xab;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0xab {
+        return;
+    }
+    cpu.set_a(0x47);
+    crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }
 
@@ -1234,23 +1247,47 @@ pub fn GuardCtrl(cpu: &mut Cpu) {
 
 pub fn FightCtrl(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::CharAction]);
+    let _o: u8 = 0x02;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a >= 0x02 {
         return;
     }
     'b13: {
         'b7: {
             crate::ctrlsubs::GETUNDERFT(cpu);
+            let _o: u8 = 0x0b;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a != 0x0b {
                 cpu.set_a(cpu.mem[sym::EnemyAlert]);
+                let _o: u8 = 0x02;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a < 0x02 {
                     break 'b7;
                 }
             }
             crate::ctrlsubs::GETOPDIST(cpu);
+            let _o: u8 = 0x5a;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a < 0x5a {
                 break 'b13;
             } else {
+                let _o: u8 = 0x80;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a >= 0x80 {
+                    let _o: u8 = 0xfc;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if cpu.reg.a >= 0xfc {
                         break 'b13;
                     } else {
@@ -1268,11 +1305,19 @@ pub fn FightCtrl(cpu: &mut Cpu) {
                     break 'b10;
                 }
             }
+            let _o: u8 = 0x02;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a >= 0x02 {
                 break 'b13;
             }
         }
         cpu.set_x(cpu.mem[sym::CharPosn]);
+        let _o: u8 = 0xab;
+        cpu.flags.c = cpu.reg.x >= _o;
+        cpu.flags.z = cpu.reg.x == _o;
+        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.x != 0xab {
             return;
         }
@@ -1284,6 +1329,10 @@ pub fn FightCtrl(cpu: &mut Cpu) {
     }
     'b20: {
         cpu.set_x(cpu.mem[sym::CharPosn]);
+        let _o: u8 = 0xa1;
+        cpu.flags.c = cpu.reg.x >= _o;
+        cpu.flags.z = cpu.reg.x == _o;
+        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.x != 0xa1 {
             cpu.set_a(cpu.mem[sym::clrbtn]);
             if (cpu.reg.a as i8) >= 0 {
@@ -1304,6 +1353,10 @@ pub fn FightCtrl(cpu: &mut Cpu) {
         }
         DoStrike(cpu);
         cpu.set_a(cpu.mem[sym::clrbtn]);
+        let _o: u8 = 0x01;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a == 0x01 {
             return;
         }
@@ -1328,41 +1381,6 @@ pub fn FightCtrl(cpu: &mut Cpu) {
         return;
     }
     cpu.set_x(cpu.mem[sym::CharPosn]);
-    match cpu.reg.x {
-        0x9e | 0xaa | 0xab => {
-            cpu.mem[sym::clrD] = 0x01;
-            cpu.mem[sym::CharSword] = 0x00;
-            cpu.set_a(cpu.mem[sym::CharID]);
-            if cpu.reg.a == 0x00 {
-                cpu.mem[sym::offguard] = 0x01;
-                cpu.mem[sym::refract] = 0x09;
-                cpu.mem[sym::heroic] = 0x00;
-                cpu.set_a(0x5d);
-                crate::ctrlsubs::JUMPSEQ(cpu);
-                return;
-            }
-            if cpu.reg.a == 0x01 {
-                cpu.set_a(0x5c);
-                crate::ctrlsubs::JUMPSEQ(cpu);
-                return;
-            }
-            cpu.set_a(0x57);
-            crate::ctrlsubs::JUMPSEQ(cpu);
-            return;
-        }
-        _ => {}
-    }
-    return;
-}
-
-pub fn DoTurnEng(cpu: &mut Cpu) {
-    cpu.set_a(0x3c);
-    crate::ctrlsubs::JUMPSEQ(cpu);
-    return;
-}
-
-pub fn DoBlock(cpu: &mut Cpu) {
-    cpu.set_x(cpu.mem[sym::CharPosn]);
     let _o: u8 = 0x9e;
     cpu.flags.c = cpu.reg.x >= _o;
     cpu.flags.z = cpu.reg.x == _o;
@@ -1378,37 +1396,219 @@ pub fn DoBlock(cpu: &mut Cpu) {
             cpu.flags.z = cpu.reg.x == _o;
             cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.x != 0xab {
-                let _o: u8 = 0xa8;
+                return;
+            }
+        }
+    }
+    cpu.mem[sym::clrD] = 0x01;
+    cpu.mem[sym::CharSword] = 0x00;
+    cpu.set_a(cpu.mem[sym::CharID]);
+    if cpu.reg.a == 0x00 {
+        cpu.mem[sym::offguard] = 0x01;
+        cpu.mem[sym::refract] = 0x09;
+        cpu.mem[sym::heroic] = 0x00;
+        cpu.set_a(0x5d);
+        crate::ctrlsubs::JUMPSEQ(cpu);
+        return;
+    }
+    let _o: u8 = 0x01;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a == 0x01 {
+        cpu.set_a(0x5c);
+        crate::ctrlsubs::JUMPSEQ(cpu);
+        return;
+    }
+    cpu.set_a(0x57);
+    crate::ctrlsubs::JUMPSEQ(cpu);
+    return;
+}
+
+pub fn DoTurnEng(cpu: &mut Cpu) {
+    cpu.set_a(0x3c);
+    crate::ctrlsubs::JUMPSEQ(cpu);
+    return;
+}
+
+pub fn DoBlock(cpu: &mut Cpu) {
+    'b18: {
+        cpu.set_x(cpu.mem[sym::CharPosn]);
+        let _o: u8 = 0x9e;
+        cpu.flags.c = cpu.reg.x >= _o;
+        cpu.flags.z = cpu.reg.x == _o;
+        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.x != 0x9e {
+            let _o: u8 = 0xaa;
+            cpu.flags.c = cpu.reg.x >= _o;
+            cpu.flags.z = cpu.reg.x == _o;
+            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.x != 0xaa {
+                let _o: u8 = 0xab;
                 cpu.flags.c = cpu.reg.x >= _o;
                 cpu.flags.z = cpu.reg.x == _o;
                 cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.x != 0xa8 {
-                    let _o: u8 = 0xa5;
+                if cpu.reg.x != 0xab {
+                    let _o: u8 = 0xa8;
                     cpu.flags.c = cpu.reg.x >= _o;
                     cpu.flags.z = cpu.reg.x == _o;
                     cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                    if cpu.reg.x != 0xa5 {
-                        let _o: u8 = 0xa7;
+                    if cpu.reg.x != 0xa8 {
+                        let _o: u8 = 0xa5;
                         cpu.flags.c = cpu.reg.x >= _o;
                         cpu.flags.z = cpu.reg.x == _o;
                         cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                        if cpu.reg.x == 0xa7 {
-                            cpu.set_a(0x3d);
-                            cpu.set_x(0x01);
-                            cpu.mem[sym::clrU] = cpu.reg.x;
-                            crate::ctrlsubs::JUMPSEQ(cpu);
-                            return;
+                        if cpu.reg.x != 0xa5 {
+                            let _o: u8 = 0xa7;
+                            cpu.flags.c = cpu.reg.x >= _o;
+                            cpu.flags.z = cpu.reg.x == _o;
+                            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.x == 0xa7 {
+                                cpu.set_a(0x3d);
+                                break 'b18;
+                            } else {
+                                return;
+                            }
                         }
-                        return;
                     }
                 }
             }
         }
-    }
-    'b32: {
-        cpu.set_a(0x42);
-        if cpu.reg.a != 0x00 {
-            break 'b32;
+        crate::ctrlsubs::GETOPDIST(cpu);
+        let _o: u8 = 0x20;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a < 0x20 {
+            cpu.set_a(0x3e);
+            cpu.set_x(cpu.mem[sym::CharID]);
+            if cpu.reg.x == 0x00 {
+                cpu.set_x(cpu.mem[sym::OpPosn]);
+                let _o: u8 = 0xa8;
+                cpu.flags.c = cpu.reg.x >= _o;
+                cpu.flags.z = cpu.reg.x == _o;
+                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.x == 0xa8 {
+                    return;
+                }
+                let _o: u8 = 0x97;
+                cpu.flags.c = cpu.reg.x >= _o;
+                cpu.flags.z = cpu.reg.x == _o;
+                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.x == 0x97 {
+                    break 'b18;
+                } else {
+                    let _o: u8 = 0x98;
+                    cpu.flags.c = cpu.reg.x >= _o;
+                    cpu.flags.z = cpu.reg.x == _o;
+                    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.x == 0x98 {
+                        break 'b18;
+                    } else {
+                        let _o: u8 = 0xa2;
+                        cpu.flags.c = cpu.reg.x >= _o;
+                        cpu.flags.z = cpu.reg.x == _o;
+                        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.x == 0xa2 {
+                            break 'b18;
+                        } else {
+                            let _o: u8 = 0x99;
+                            cpu.flags.c = cpu.reg.x >= _o;
+                            cpu.flags.z = cpu.reg.x == _o;
+                            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.x == 0x99 {
+                                DoBlock_3adoit(cpu);
+                                crate::coll::ANIMCHAR(cpu);
+                                return;
+                            }
+                        }
+                    }
+                }
+            } else {
+                cpu.set_x(cpu.mem[sym::OpPosn]);
+                let _o: u8 = 0x98;
+                cpu.flags.c = cpu.reg.x >= _o;
+                cpu.flags.z = cpu.reg.x == _o;
+                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.x == 0x98 {
+                    break 'b18;
+                } else {
+                    return;
+                }
+            }
+        }
+        'b34: {
+            cpu.set_a(cpu.mem[sym::CharID]);
+            if cpu.reg.a == 0x00 {
+                cpu.set_a(0x3e);
+                if cpu.reg.a != 0x00 {
+                    break 'b18;
+                } else {
+                    'b32: {
+                        let _o: u8 = 0x9d;
+                        cpu.flags.c = cpu.reg.x >= _o;
+                        cpu.flags.z = cpu.reg.x == _o;
+                        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.x != 0x9d {
+                            let _o: u8 = 0x9e;
+                            cpu.flags.c = cpu.reg.x >= _o;
+                            cpu.flags.z = cpu.reg.x == _o;
+                            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                            if cpu.reg.x != 0x9e {
+                                let _o: u8 = 0xaa;
+                                cpu.flags.c = cpu.reg.x >= _o;
+                                cpu.flags.z = cpu.reg.x == _o;
+                                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                if cpu.reg.x != 0xaa {
+                                    let _o: u8 = 0xab;
+                                    cpu.flags.c = cpu.reg.x >= _o;
+                                    cpu.flags.z = cpu.reg.x == _o;
+                                    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                    if cpu.reg.x != 0xab {
+                                        let _o: u8 = 0xa5;
+                                        cpu.flags.c = cpu.reg.x >= _o;
+                                        cpu.flags.z = cpu.reg.x == _o;
+                                        cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                        if cpu.reg.x != 0xa5 {
+                                            let _o: u8 = 0x96;
+                                            cpu.flags.c = cpu.reg.x >= _o;
+                                            cpu.flags.z = cpu.reg.x == _o;
+                                            cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                            if cpu.reg.x != 0x96 {
+                                                let _o: u8 = 0xa1;
+                                                cpu.flags.c = cpu.reg.x >= _o;
+                                                cpu.flags.z = cpu.reg.x == _o;
+                                                cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                                if cpu.reg.x != 0xa1 {
+                                                    return;
+                                                }
+                                            }
+                                            cpu.set_a(0x42);
+                                            if cpu.reg.a != 0x00 {
+                                                break 'b32;
+                                            } else {
+                                                break 'b34;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        cpu.set_a(cpu.mem[sym::CharID]);
+                        if cpu.reg.a == 0x00 {
+                            cpu.set_a(0x4b);
+                            if cpu.reg.a != 0x00 {
+                                break 'b32;
+                            }
+                        }
+                        cpu.set_a(0x3a);
+                    }
+                    cpu.set_x(0x01);
+                    cpu.mem[sym::clrbtn] = cpu.reg.x;
+                    crate::ctrlsubs::JUMPSEQ(cpu);
+                    return;
+                }
+            }
         }
         cpu.set_x(cpu.mem[sym::CharPosn]);
         let _o: u8 = 0x9e;
@@ -1437,13 +1637,13 @@ pub fn DoBlock(cpu: &mut Cpu) {
         return;
     }
     cpu.set_x(0x01);
-    cpu.mem[sym::clrbtn] = cpu.reg.x;
+    cpu.mem[sym::clrU] = cpu.reg.x;
     crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }
 
 pub fn DoStrike(cpu: &mut Cpu) {
-    'b17: {
+    'b11: {
         let _o: u8 = 0x9d;
         cpu.flags.c = cpu.reg.x >= _o;
         cpu.flags.z = cpu.reg.x == _o;
@@ -1483,47 +1683,51 @@ pub fn DoStrike(cpu: &mut Cpu) {
                                 }
                             }
                             cpu.set_a(0x42);
-                            if cpu.reg.a == 0x00 {
+                            if cpu.reg.a != 0x00 {
+                                break 'b11;
+                            } else {
                                 cpu.set_x(cpu.mem[sym::CharPosn]);
                                 let _o: u8 = 0x9e;
                                 cpu.flags.c = cpu.reg.x >= _o;
                                 cpu.flags.z = cpu.reg.x == _o;
                                 cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                if cpu.reg.x == 0x9e {
-                                    break 'b17;
-                                } else {
+                                if cpu.reg.x != 0x9e {
                                     let _o: u8 = 0xaa;
                                     cpu.flags.c = cpu.reg.x >= _o;
                                     cpu.flags.z = cpu.reg.x == _o;
                                     cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                    if cpu.reg.x == 0xaa {
-                                        break 'b17;
-                                    } else {
+                                    if cpu.reg.x != 0xaa {
                                         let _o: u8 = 0xab;
                                         cpu.flags.c = cpu.reg.x >= _o;
                                         cpu.flags.z = cpu.reg.x == _o;
                                         cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                        if cpu.reg.x == 0xab {
-                                            break 'b17;
-                                        } else {
+                                        if cpu.reg.x != 0xab {
                                             return;
                                         }
                                     }
                                 }
+                                cpu.set_a(0x39);
+                                cpu.set_x(0x01);
+                                cpu.mem[sym::clrB] = cpu.reg.x;
+                                crate::ctrlsubs::JUMPSEQ(cpu);
+                                return;
                             }
-                            cpu.set_x(0x01);
-                            cpu.mem[sym::clrbtn] = cpu.reg.x;
-                            crate::ctrlsubs::JUMPSEQ(cpu);
-                            return;
                         }
                     }
                 }
             }
         }
+        cpu.set_a(cpu.mem[sym::CharID]);
+        if cpu.reg.a == 0x00 {
+            cpu.set_a(0x4b);
+            if cpu.reg.a != 0x00 {
+                break 'b11;
+            }
+        }
+        cpu.set_a(0x3a);
     }
-    cpu.set_a(0x39);
     cpu.set_x(0x01);
-    cpu.mem[sym::clrB] = cpu.reg.x;
+    cpu.mem[sym::clrbtn] = cpu.reg.x;
     crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }
@@ -1531,7 +1735,7 @@ pub fn DoStrike(cpu: &mut Cpu) {
 pub fn DoRetreat(cpu: &mut Cpu) {
     cpu.set_x(cpu.mem[sym::CharPosn]);
     match cpu.reg.x {
-        0x9e | 0xaa | 0xab => {
+        0x9e | 0xaa => {
             cpu.set_a(0x39);
             cpu.set_x(0x01);
             cpu.mem[sym::clrB] = cpu.reg.x;
@@ -1540,13 +1744,24 @@ pub fn DoRetreat(cpu: &mut Cpu) {
         }
         _ => {}
     }
+    let _o: u8 = 0xab;
+    cpu.flags.c = cpu.reg.x >= _o;
+    cpu.flags.z = cpu.reg.x == _o;
+    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.x != 0xab {
+        return;
+    }
+    cpu.set_a(0x39);
+    cpu.set_x(0x01);
+    cpu.mem[sym::clrB] = cpu.reg.x;
+    crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }
 
 pub fn DoAdvance(cpu: &mut Cpu) {
     cpu.set_x(cpu.mem[sym::CharPosn]);
     match cpu.reg.x {
-        0x9e | 0xaa | 0xab => {
+        0x9e | 0xaa => {
             'b7: {
                 cpu.set_a(cpu.mem[sym::CharID]);
                 if cpu.reg.a == 0x00 {
@@ -1564,6 +1779,26 @@ pub fn DoAdvance(cpu: &mut Cpu) {
         }
         _ => {}
     }
+    let _o: u8 = 0xab;
+    cpu.flags.c = cpu.reg.x >= _o;
+    cpu.flags.z = cpu.reg.x == _o;
+    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.x != 0xab {
+        return;
+    }
+    'b7: {
+        cpu.set_a(cpu.mem[sym::CharID]);
+        if cpu.reg.a == 0x00 {
+            cpu.set_a(0x56);
+            if cpu.reg.a != 0x00 {
+                break 'b7;
+            }
+        }
+        cpu.set_a(0x38);
+    }
+    cpu.set_x(0x01);
+    cpu.mem[sym::clrF] = cpu.reg.x;
+    crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }
 
@@ -1868,6 +2103,10 @@ pub fn crouching(cpu: &mut Cpu) {
         }
     }
     cpu.set_a(cpu.mem[sym::JSTKY]);
+    let _o: u8 = 0x01;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a == 0x01 {
         cpu.set_a(cpu.mem[sym::clrF]);
         if (cpu.reg.a as i8) >= 0 {
@@ -2106,6 +2345,10 @@ pub fn DoStartrun(cpu: &mut Cpu) {
     if cpu.reg.x == 0x01 {
         if cpu.reg.y != 0x12 {
             crate::coll::GETFWDDIST(cpu);
+            let _o: u8 = 0x08;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a < 0x08 {
                 cpu.set_a(cpu.mem[sym::clrF]);
                 if (cpu.reg.a as i8) >= 0 {
@@ -2746,7 +2989,7 @@ pub fn DOIMPALE(cpu: &mut Cpu) {
     cpu.set_a(0x0e);
     crate::specialk::ADDSOUND(cpu);
     cpu.set_a(0x64);
-    crate::ext::decstr(cpu);
+    crate::misc::DECSTR(cpu);
     cpu.set_a(0x33);
     crate::ctrlsubs::JUMPSEQ(cpu);
     crate::coll::ANIMCHAR(cpu);
@@ -2776,6 +3019,10 @@ pub fn TryPickup(cpu: &mut Cpu) {
         }
         crate::ctrlsubs::GETINFRONT(cpu);
         if cpu.reg.a != 0x0a {
+            let _o: u8 = 0x16;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a != 0x16 {
                 break 'b6;
             }
@@ -2845,9 +3092,9 @@ pub fn _3asub(cpu: &mut Cpu) {
     return;
 }
 
-pub fn _3adoit(cpu: &mut Cpu) {
+pub fn DoBlock_3adoit(cpu: &mut Cpu) {
     cpu.set_x(0x01);
-    cpu.mem[sym::clrF] = cpu.reg.x;
+    cpu.mem[sym::clrU] = cpu.reg.x;
     crate::ctrlsubs::JUMPSEQ(cpu);
     return;
 }

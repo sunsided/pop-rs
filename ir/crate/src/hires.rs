@@ -891,6 +891,10 @@ pub fn CROP(cpu: &mut Cpu) {
 }
 
 pub fn shiftoffset(cpu: &mut Cpu) {
+    let _o: u8 = 0x06;
+    cpu.flags.c = cpu.reg.x >= _o;
+    cpu.flags.z = cpu.reg.x == _o;
+    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.x >= 0x06 {
         cpu.set_x(cpu.reg.x.wrapping_sub(1));
         return;

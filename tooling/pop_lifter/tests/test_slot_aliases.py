@@ -83,12 +83,12 @@ def test_entries_include_segment_shared_name(program_ast):
     assert ("LOADLEVEL", "MASTER", "_loadlevel") in _entry_set(program_ast)
 
 
-def test_short_table_does_not_overrun_into_data_slots(program_ast):
-    # MISC's head table has only two `jmp`s, so dum slots past index 1
-    # (e.g. `StabChar` at offset 21) must NOT be mapped to anything.
-    aliases = {alias for _, _, alias in slot_alias_entries(program_ast)}
-    assert "VanishChar" in aliases  # slot 0, in the table
-    assert "StabChar" not in aliases  # slot 7, past the table
+def test_table_entries_may_branch_instead_of_jump(program_ast):
+    # MISC reaches some routines by `clc` / `bcc` instead of `jmp`; such an
+    # entry is as long, so it must not end the table.
+    entries = _entry_set(program_ast)
+    assert ("VANISHCHAR", "MISC", "VanishChar") in entries  # slot 0
+    assert ("STABCHAR", "MISC", "StabChar") in entries  # slot 7
 
 
 def test_bankswitch_overlay_block_is_ignored(program_ast):

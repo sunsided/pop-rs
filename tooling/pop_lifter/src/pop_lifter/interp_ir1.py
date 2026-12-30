@@ -129,7 +129,7 @@ class Trace:
     z: int = 0          # zero
     n: int = 0          # negative
     i: int = 0          # interrupt-disable (set/cleared by sei/cli; unread)
-    d: int = 0          # decimal mode (set/cleared by sed/cld; unread)
+    d: int = 0          # decimal mode (set/cleared by sed/cld; unread, see FlagOp)
     writes: dict[int, int] = field(default_factory=dict)  # addr -> last value
     steps: int = 0
     max_stack_depth: int = 0
@@ -508,8 +508,8 @@ def exec_atom(item, trace: Trace, ram: bytearray) -> bool:
     if isinstance(item, Nop):
         return True
     if isinstance(item, FlagOp):
-        # Records I/D for completeness; nothing reads them. POP runs
-        # in binary mode (cld at boot) and we don't simulate IRQs.
+        # Records I/D for completeness; nothing reads them. Decimal
+        # subtracts carry `SbcImm.decimal`, and we don't simulate IRQs.
         if item.flag == "I":
             trace.i = item.value
         elif item.flag == "D":
@@ -527,6 +527,16 @@ def exec_atom(item, trace: Trace, ram: bytearray) -> bool:
         total = (trace.a & 0xff) + ram[_real_addr(item.source.addr, item.src)] + trace.c
         trace.a = total & 0xff
         trace.c = 1 if total > 0xff else 0
+        _set_zn(trace, trace.a)
+        return True
+    if isinstance(item, SbcImm) and item.decimal:
+        # BCD subtract: borrow 6 out of a digit that went below zero.
+        a, operand = trace.a & 0xff, _imm_value(item.imm, trace)
+        borrow = 1 - trace.c
+        low = (a & 0x0f) - (operand & 0x0f) - borrow
+        total = a - operand - borrow
+        trace.c = 1 if total >= 0 else 0
+        trace.a = (total - (6 if low < 0 else 0) - (0x60 if total < 0 else 0)) & 0xff
         _set_zn(trace, trace.a)
         return True
     if isinstance(item, (SbcImm, SbcAbs)):

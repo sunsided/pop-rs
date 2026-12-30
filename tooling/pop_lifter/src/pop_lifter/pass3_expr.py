@@ -289,6 +289,8 @@ def _writes_c(item) -> bool:
 def _arith_operand(item):
     """Extract the add/sub operand value (`Imm` / `Abs` / `IndexedAbs` /
     `IndirectY`) from an `adc`/`sbc` atom."""
+    if isinstance(item, SbcImm) and item.decimal:
+        return None  # a BCD subtract isn't a plain `-`
     if isinstance(item, (AdcImm, SbcImm)):
         return item.imm
     if isinstance(item, (AdcAbs, SbcAbs)):
@@ -319,7 +321,7 @@ def _arith_after_load(stmts: list[Stmt], i: int):
         return ("+", _arith_operand(arith), i + 3)
     if isinstance(setup, Sec) and isinstance(
         arith, (SbcImm, SbcAbs, SbcIndexed, SbcIndirect)
-    ):
+    ) and _arith_operand(arith) is not None:
         return ("-", _arith_operand(arith), i + 3)
     return None
 

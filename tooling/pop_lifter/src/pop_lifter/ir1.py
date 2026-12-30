@@ -325,16 +325,14 @@ class Nop:
 @dataclass(frozen=True)
 class FlagOp:
     """`sei`/`cli` (interrupt-disable, I) and `sed`/`cld` (decimal
-    mode, D) — set or clear a processor-status flag the interpreter
-    doesn't otherwise track.
+    mode, D) — set or clear a processor-status flag.
 
-    `flag` is "I" or "D"; `value` is 0 (clear) or 1 (set). POP does
-    `cld` at boot to guarantee binary arithmetic and never uses
-    decimal mode, and we don't simulate interrupts, so these have no
-    observable effect on the lifted computation. Lifted as explicit
-    nodes (rather than dropped) so the dump preserves the intent and
-    a future decimal/interrupt model has a hook. The interpreter
-    records `trace.i` / `trace.d` but nothing reads them yet."""
+    `flag` is "I" or "D"; `value` is 0 (clear) or 1 (set). We don't
+    simulate interrupts. Decimal mode is resolved at lift time: POP
+    turns it on around a single `sbc #1` (the BCD countdown in
+    `SPECIALK.S GETMINLEFT`), and pass 1 marks that atom
+    `SbcImm.decimal`. So the interpreter records `trace.i` /
+    `trace.d` but nothing reads them."""
 
     flag: str
     value: int
@@ -369,10 +367,14 @@ class SbcImm:
 
     Implemented in the interpreter as the standard `A + ~operand + C`
     trick so the 6502's borrow convention falls out of the same
-    arithmetic the chip itself uses."""
+    arithmetic the chip itself uses.
+
+    `decimal` marks a subtract that runs between `sed` and `cld`: A and
+    the operand are BCD bytes ($60 - $01 = $59)."""
 
     imm: Imm
     src: SourceRef
+    decimal: bool = False
 
 
 @dataclass(frozen=True)
@@ -1091,7 +1093,8 @@ def format_item(item: Item) -> str:
     if isinstance(item, AdcAbs):
         return f"  a = a + *{_fmt_abs(item.source)} + c    ; {item.src.short()}"
     if isinstance(item, SbcImm):
-        return f"  a = a - {_fmt_imm(item.imm)} - (1 - c)        ; {item.src.short()}"
+        bcd = " [bcd]" if item.decimal else ""
+        return f"  a = a - {_fmt_imm(item.imm)} - (1 - c){bcd}        ; {item.src.short()}"
     if isinstance(item, SbcAbs):
         return f"  a = a - *{_fmt_abs(item.source)} - (1 - c) ; {item.src.short()}"
     if isinstance(item, SbcIndirect):

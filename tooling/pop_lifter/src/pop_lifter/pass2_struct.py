@@ -31,10 +31,9 @@ performs two transformations:
    only grows monotonically, bounded by `{Z,N,C,V}`, so it
    terminates after a handful of rounds for any module.
 
-   Cross-module call targets are treated optimistically: the
-   propagation simply has no effect on a `flag_demand` entry that
-   doesn't exist. Once those callees are themselves lifted into a
-   later pass-2 run the same iteration will pick up their demands.
+   `solve_flag_demand` does this for the whole program at once, so a
+   flag read in another file counts too (`SUBS.S DoScrn` reads the
+   carry of `FRAMEADV.S GETINITOBJ`).
    Pass 2 still assumes callees don't *read* flag inputs (no
    `clc;jsr` carry-passing convention in POP) — that part is the
    one remaining hand-waved assumption.
@@ -413,13 +412,15 @@ def _backward_sweep(
     as cross-module — propagations to them are still emitted, the
     fixed-point loop just drops them.
 
-    The sweep bails entirely (returns `(set(), [])`) when the routine
+    The sweep bails (drops nothing, demands everything) when the routine
     contains a backward local jump, since the single-pass analysis
     can't soundly reason across loop back-edges yet.
     """
     body = routine.body
     if _has_backward_local_jump(body):
-        return set(), []
+        # No telling what is read after a call in here, so: everything.
+        calls = (Call, Goto, Branch, If)
+        return set(), [(i.target, _UNIVERSE) for i in body if isinstance(i, calls)]
 
     label_idx = {
         item.name: i for i, item in enumerate(body) if isinstance(item, Label)
@@ -639,36 +640,44 @@ def _backward_sweep(
     return drop, propagations
 
 
-def _solve_flag_demand(
-    routines: list[Routine],
-) -> dict[str, frozenset[str]]:
-    """Iterate the per-routine backward sweep until `flag_demand`
-    reaches a fixed point. Each iteration only grows demands
-    monotonically (bounded by `{Z,N,C,V}`), so convergence is
-    guaranteed in O(|routines| × |flags|) rounds.
+def solve_flag_demand(
+    modules: list[ModuleIR1],
+    slots: list[tuple[str, str, str]] = [],
+) -> dict[str, dict[str, frozenset[str]]]:
+    """Which flags the callers of each routine read once it returns:
+    `{module: {routine: flags}}`, over all `modules` together.
 
-    Returns the final `flag_demand` mapping, including entries only
-    for routines visible in this module. Entries for cross-module
-    callees referenced by `call`/`tail_call`/conditional-tail edges
-    aren't tracked here — propagations to them are silently dropped,
-    matching the optimistic "external callers don't observe flags"
-    assumption documented at module top.
-    """
-    in_module = {r.name for r in routines}
-    flag_demand: dict[str, frozenset[str]] = {
-        name: frozenset() for name in in_module
-    }
+    Iterate the per-routine backward sweep to a fixed point. Demands only
+    grow and are bounded by `{Z,N,C,V}`, so it ends.
 
-    while True:
-        new_demand = dict(flag_demand)
-        for r in routines:
-            _, propagations = _backward_sweep(r, flag_demand)
-            for callee, demanded in propagations:
-                if callee in new_demand:
-                    new_demand[callee] = new_demand[callee] | demanded
-        if new_demand == flag_demand:
-            return flag_demand
-        flag_demand = new_demand
+    A call means the routine of that name in its own module, or else those
+    of the other modules; `slots` are the names segments give each other's
+    routines (`slot_aliases.slot_alias_entries`). A callee that isn't in
+    `modules` is left out: it is assumed that nobody reads its flags."""
+    owners: dict[str, list[tuple[str, str]]] = {}
+    for module in modules:
+        for r in module.routines:
+            for name in r.all_entry_names():
+                owners.setdefault(name, []).append((module.name, r.name))
+    for target, segment, alias in slots:
+        hits = [o for o in owners.get(target, []) if o[0] == segment]
+        owners.setdefault(alias, []).extend(hits)
+
+    demand = {m.name: {r.name: frozenset() for r in m.routines} for m in modules}
+    grown = True
+    while grown:
+        grown = False
+        for module in modules:
+            for r in module.routines:
+                _, propagations = _backward_sweep(r, demand[module.name])
+                for callee, flags in propagations:
+                    hits = owners.get(callee, [])
+                    own = [o for o in hits if o[0] == module.name]
+                    for owner, name in own or hits:
+                        if not flags <= demand[owner][name]:
+                            demand[owner][name] |= flags
+                            grown = True
+    return demand
 
 
 def _eliminate_dead_flags(
@@ -682,7 +691,9 @@ def _eliminate_dead_flags(
     return replace(routine, body=new_body)
 
 
-def structure_module(module: ModuleIR1) -> ModuleIR1:
+def structure_module(
+    module: ModuleIR1, demand: dict[str, frozenset[str]] | None = None
+) -> ModuleIR1:
     """Apply fusion and flag-liveness elision to every routine in
     `module`. Returns a new `ModuleIR1`; the input is not mutated.
 
@@ -695,16 +706,17 @@ def structure_module(module: ModuleIR1) -> ModuleIR1:
     3. Run the elision sweep with that demand map, dropping any pure
        flag-writer whose flags are dead at its exit.
 
-    Entry routines (no in-module callers) have `flag_demand[R] = ∅`,
-    matching the optimistic stance that external callers don't
-    observe returned flag state. Routines whose callers in the same
+    `demand` is this module's part of `solve_flag_demand` over the whole
+    program. Without it, entry routines (no in-module callers) have
+    `flag_demand[R] = ∅`: callers elsewhere are taken to ignore the flags. Routines whose callers in the same
     module read return flags (e.g. `cmpspace`'s `Z` consumed by an
     `if ne goto ...` immediately after a `call cmpspace`) get the
     appropriate demand propagated in and keep their terminal cmps.
     """
     fused = [structure_routine(r) for r in module.routines]
-    flag_demand = _solve_flag_demand(fused)
-    final = [_eliminate_dead_flags(r, flag_demand) for r in fused]
+    if demand is None:
+        demand = solve_flag_demand([replace(module, routines=fused)])[module.name]
+    final = [_eliminate_dead_flags(r, demand) for r in fused]
     return ModuleIR1(name=module.name, file=module.file, routines=final)
 
 

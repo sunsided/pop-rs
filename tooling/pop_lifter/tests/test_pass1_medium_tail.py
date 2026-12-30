@@ -121,6 +121,16 @@ def test_sbc_underflow_clears_carry_and_wraps():
     assert t.n == 1
 
 
+def test_decimal_sbc_borrows_between_digits():
+    """`sed ; sbc #1` counts down in BCD, as the game's timer does."""
+    src = SourceRef(file="syn", line=0, raw="")
+    dec1 = SbcImm(imm=Imm(value=1, text="#1"), src=src, decimal=True)
+    for before, after, carry in ((0x60, 0x59, 1), (0x01, 0x00, 1), (0x00, 0x99, 0)):
+        t = _trace(a=before, c=1)
+        exec_atom(dec1, t, t.ram)
+        assert (t.a, t.c, t.z) == (after, carry, int(after == 0))
+
+
 def test_sbc_abs_reads_memory_subtrahend():
     src = SourceRef(file="syn", line=0, raw="")
     t = _trace(a=0x10, c=1)
@@ -300,3 +310,65 @@ def test_bit_abs_never_elided_even_when_flags_dead():
         "Bit(Abs) must survive elision — its memory read may be "
         "side-effecting (soft switches)"
     )
+
+
+def test_a_local_label_means_the_one_between_its_global_labels(tmp_path):
+    """`One` runs on into `Two`, and both have a `:go` and a `:sub`."""
+    from pop_lifter.ir1 import Call, Label
+    from pop_lifter.pass0_parse import parse_files
+    from pop_lifter.pass1_lift import lift_file
+
+    src = tmp_path / "SYN.S"
+    src.write_text(
+        "One\n beq :go\n jsr :sub\n:go lda #1\n:sub ldx #1\n"
+        "Two\n beq :go\n jsr :sub\n rts\n:go lda #2\n:sub ldx #2\n rts\n"
+    )
+    report = lift_file(parse_files([src]).files[0], {}, ["One", "Two"])
+    one = next(r for r in report.module.routines if r.name == "One")
+    labels = {it.name: it.src.line for it in one.body if isinstance(it, Label)}
+    jumps = [labels[it.target] for it in one.body if isinstance(it, Branch)]
+    assert jumps == [4, 10]
+    calls = [it.target for it in one.body if isinstance(it, Call)]
+    assert calls == ["One:sub", "Two:sub"]
+    starts = {r.name: r.body[0].src.line for r in report.module.routines}
+    assert starts["One:sub"] == 5
+    assert starts["Two:sub"] == 11
+
+
+def test_a_loop_label_at_the_top_is_not_taken_from_the_routine_above(tmp_path):
+    """`MOVER.S trigger` starts with a `:loop`, like the routine before it."""
+    from pop_lifter.ir1 import Label
+    from pop_lifter.pass0_parse import parse_files
+    from pop_lifter.pass1_lift import discover_entries, lift_file
+
+    src = tmp_path / "SYN.S"
+    src.write_text(
+        "One\n:loop dex\n bne :loop\n rts\nTwo\n:loop dey\n bne :loop\n rts\n"
+        "Three\n do 0\n rts\n else\n inx\n rts\n fin\n"
+    )
+    ast = parse_files([src]).files[0]
+    assert discover_entries(ast) == ["One", "Two", "Three"]
+    two = next(r for r in lift_file(ast, {}, ["Two"]).module.routines)
+    assert two.name == "Two"
+    assert not [it for it in two.body if isinstance(it, Label)]
+    assert [it.src.line for it in two.body] == [6, 7, 8]
+
+
+def test_a_flag_read_in_another_file_is_kept(tmp_path):
+    """`SUBS.S DoScrn` calls `getinitobj` in a loop and reads the carry."""
+    from pop_lifter.ir1 import Clc
+    from pop_lifter.pass0_parse import parse_files
+    from pop_lifter.pass1_lift import lift_file
+    from pop_lifter.pass2_struct import solve_flag_demand, structure_module
+
+    (tmp_path / "ONE.S").write_text("Reader\n:loop jsr there\n bcs :loop\n rts\n")
+    (tmp_path / "TWO.S").write_text("THERE\n clc\n rts\nQUIET\n clc\n rts\n")
+    files = parse_files([tmp_path / "ONE.S", tmp_path / "TWO.S"]).files
+    names = (["Reader"], ["THERE", "QUIET"])
+    one, two = (lift_file(f, {}, n).module for f, n in zip(files, names))
+    demand = solve_flag_demand([one, two], [("THERE", "TWO", "there")])
+    kept = {
+        r.name for r in structure_module(two, demand["TWO"]).routines
+        if any(isinstance(it, Clc) for it in r.body)
+    }
+    assert kept == {"THERE"}

@@ -129,7 +129,8 @@ impl Cpu {
         return;
     }
 
-    fn loadmusic1(&mut self) {
+    // aliases: loadmusic1
+    fn RELOAD(&mut self) {
         self.setmain();
         self.set_a(0x22);
         self.mem[sym::track] = self.reg.a;
@@ -150,7 +151,7 @@ impl Cpu {
     }
 
     fn loadmusic3(&mut self) {
-        self.loadmusic1();
+        self.RELOAD();
         return;
     }
 
@@ -789,21 +790,14 @@ impl Cpu {
                     self.flags.c = (_r >> 8) != 0;
                     self.set_a(_r as u8);
                     if self.reg.a != 0x00 {
-                        pc = 6;
+                        self.pauseNI();
+                        return;
                     } else {
                         pc = 5;
                     }
                 }
                 5 => {
                     return;
-                }
-                6 => {
-                    self.set_a(self.mem[0xc000]);
-                    if (self.reg.a as i8) >= 0 {
-                        pc = 6;
-                    } else {
-                        return;
-                    }
                 }
                 _ => unreachable!(),
             }
@@ -812,6 +806,10 @@ impl Cpu {
 
     fn StartGame_3f(&mut self) {
         self.musickeys();
+        let _o: u8 = 0x80;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0x80 {
             return;
         }
@@ -836,8 +834,8 @@ impl Cpu {
         return;
     }
 
-    // aliases: DOSTARTGAME
-    fn _3a3(&mut self) {
+    // aliases: :3
+    fn DOSTARTGAME(&mut self) {
         self.blackout();
         self.LoadStage3();
         self.set1stlevel();
@@ -892,7 +890,7 @@ impl Cpu {
         self.setmain();
         self.rw18();
         self.rw18();
-        self.loadmusic1();
+        self.RELOAD();
         self.setaux();
         self.set_a(0xff);
         self.mem[sym::BGset1] = self.reg.a;
@@ -1233,7 +1231,7 @@ impl Cpu {
                 0 => {
                     self.setaux();
                     if self.flags.z {
-                        pc = 12;
+                        pc = 4;
                     } else {
                         pc = 1;
                     }
@@ -1251,7 +1249,7 @@ impl Cpu {
                 2 => {
                     self.set_a(self.reg.y);
                     self.xminit();
-                    pc = 7;
+                    pc = 3;
                 }
                 3 => {
                     self.StartGame_3f();
@@ -1261,7 +1259,7 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x00 {
-                        pc = 7;
+                        pc = 3;
                     } else {
                         pc = 4;
                     }
@@ -1360,29 +1358,14 @@ impl Cpu {
                     self.flags.c = (_r >> 8) != 0;
                     self.set_a(_r as u8);
                     if self.reg.a != 0x00 {
-                        pc = 6;
+                        self.pauseNI();
+                        return;
                     } else {
                         pc = 5;
                     }
                 }
                 5 => {
                     return;
-                }
-                6 => {
-                    self.StartGame_3f();
-                    self.xmplay();
-                    let _o: u8 = 0x00;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a != 0x00 {
-                        pc = 6;
-                    } else {
-                        pc = 7;
-                    }
-                }
-                7 => {
-                    pc = 5;
                 }
                 _ => unreachable!(),
             }

@@ -49,14 +49,14 @@ fn onground {
       call getunderft                ; CTRL.S:318
       cmp a, #block              ; CTRL.S:319
       if a != #block {    ; CTRL.S:320
-        pc = 21                          ; CTRL.S:320
+        pc = 3                          ; CTRL.S:320
       } else {
         pc = 2                          ; CTRL.S:320
       }
     }
     state 2 => {
       call InsideBlock                ; CTRL.S:321
-      pc = 21                          ; CTRL.S:322
+      pc = 3                          ; CTRL.S:322
     }
     state 3 => {
       call cmpspace                ; CTRL.S:323

@@ -425,11 +425,9 @@ impl Cpu {
         self.set_a(0x00);
         self.mem[sym::XClmPos] = self.reg.a;
         loop {
-            self.set_a(0x00);
-            self.mem[sym::YScrPos] = self.reg.a;
+            self.mem[sym::YScrPos] = 0x00;
             self.ExpandClm();
-            self.set_a(0x01);
-            self.mem[sym::YScrPos] = self.reg.a;
+            self.mem[sym::YScrPos] = 0x01;
             self.ExpandClm();
             let _v = self.mem[sym::XClmPos].wrapping_add(1);
             self.mem[sym::XClmPos] = _v;
@@ -591,177 +589,51 @@ impl Cpu {
 
     // aliases: :Loop
     fn ExpandClm(&mut self) {
-        let mut pc: u32 = 0;
-        loop {
-            match pc {
-                0 => {
-                    self.set_y(0x00);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.mem[sym::ByteHld] = self.reg.a;
-                    self.set_a(self.reg.a & 0x80);
-                    if self.reg.a == 0x00 {
-                        pc = 4;
-                    } else {
-                        pc = 1;
-                    }
-                }
-                1 => {
-                    self.set_y(0x01);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.set_x(self.reg.a);
-                    self.set_a(self.mem[sym::ByteHld]);
-                    self.set_a(self.reg.a & 0x7f);
-                    self.ExpClmSeq();
-                    self.flags.c = false;
-                    self.set_a(self.mem[sym::CrnDatPtr]);
-                    let _r = (self.reg.a as u16) + (0x02) as u16 + (self.flags.c as u16);
-                    self.flags.c = (_r >> 8) != 0;
-                    self.set_a(_r as u8);
-                    self.mem[sym::CrnDatPtr] = self.reg.a;
-                    if !self.flags.c {
-                        pc = 3;
-                    } else {
-                        pc = 2;
-                    }
-                }
-                2 => {
-                    let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                    self.mem[sym::CrnDatPtr + 1] = _v;
-                    self.set_nz(_v);
-                    pc = 3;
-                }
-                3 => {
-                    pc = 7;
-                }
-                4 => {
-                    self.set_a(self.mem[sym::ByteHld]);
-                    self.set_x(0x01);
-                    self.ExpClmSeq();
-                    let _v = self.mem[sym::CrnDatPtr].wrapping_add(1);
-                    self.mem[sym::CrnDatPtr] = _v;
-                    self.set_nz(_v);
-                    if !self.flags.z {
-                        pc = 6;
-                    } else {
-                        pc = 5;
-                    }
-                }
-                5 => {
-                    let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                    self.mem[sym::CrnDatPtr + 1] = _v;
-                    self.set_nz(_v);
-                    pc = 6;
-                }
-                6 => {
-                    pc = 7;
-                }
-                7 => {
-                    self.set_a(self.mem[sym::YScrPos]);
-                    let _o: u8 = 0xc0;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a < 0xc0 {
-                        pc = 9;
-                    } else {
-                        pc = 8;
-                    }
-                }
-                8 => {
-                    return;
-                }
-                9 => {
-                    self.set_y(0x00);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    let _o: u8 = 0xff;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0xff {
-                        pc = 14;
-                    } else {
-                        pc = 10;
-                    }
-                }
-                10 => {
-                    self.mem[sym::ByteHld] = self.reg.a;
-                    self.set_a(self.reg.a & 0x80);
-                    if self.reg.a == 0x00 {
-                        pc = 4;
-                    } else {
-                        pc = 11;
-                    }
-                }
-                11 => {
-                    self.set_a(self.mem[sym::ByteHld]);
-                    self.set_a(self.reg.a & 0x7f);
-                    if self.reg.a == 0x00 {
-                        pc = 16;
-                    } else {
-                        pc = 12;
-                    }
-                }
-                12 => {
-                    self.set_x(self.reg.a);
-                    self.set_y(0x01);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.ExpClmSeq1();
-                    self.flags.c = false;
-                    self.set_a(self.mem[sym::CrnDatPtr]);
-                    let _r = (self.reg.a as u16) + (0x02) as u16 + (self.flags.c as u16);
-                    self.flags.c = (_r >> 8) != 0;
-                    self.set_a(_r as u8);
-                    self.mem[sym::CrnDatPtr] = self.reg.a;
-                    if !self.flags.c {
-                        pc = 3;
-                    } else {
-                        pc = 13;
-                    }
-                }
-                13 => {
-                    let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                    self.mem[sym::CrnDatPtr + 1] = _v;
-                    self.set_nz(_v);
-                    pc = 3;
-                }
-                14 => {
-                    self.mem[sym::RAMRDmain] = self.reg.a;
-                    pc = 15;
-                }
-                15 => {
-                    return;
-                }
-                16 => {
-                    self.set_y(0x01);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.mem[sym::XClmPos] = self.reg.a;
-                    self.set_y(0x02);
-                    self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
-                    self.mem[sym::YScrPos] = self.reg.a;
-                    self.flags.c = false;
-                    self.set_a(self.mem[sym::CrnDatPtr]);
-                    let _r = (self.reg.a as u16) + (0x03) as u16 + (self.flags.c as u16);
-                    self.flags.c = (_r >> 8) != 0;
-                    self.set_a(_r as u8);
-                    self.mem[sym::CrnDatPtr] = self.reg.a;
-                    if !self.flags.c {
-                        pc = 18;
-                    } else {
-                        pc = 17;
-                    }
-                }
-                17 => {
-                    let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
-                    self.mem[sym::CrnDatPtr + 1] = _v;
-                    self.set_nz(_v);
-                    pc = 18;
-                }
-                18 => {
-                    pc = 7;
-                }
-                _ => unreachable!(),
+        self.set_y(0x00);
+        self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+        self.mem[sym::ByteHld] = self.reg.a;
+        self.set_a(self.reg.a & 0x80);
+        if self.reg.a == 0x00 {
+            self.set_a(self.mem[sym::ByteHld]);
+            self.set_x(0x01);
+            self.ExpClmSeq();
+            let _v = self.mem[sym::CrnDatPtr].wrapping_add(1);
+            self.mem[sym::CrnDatPtr] = _v;
+            self.set_nz(_v);
+            if self.flags.z {
+                let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
+                self.mem[sym::CrnDatPtr + 1] = _v;
+                self.set_nz(_v);
+            }
+        } else {
+            self.set_y(0x01);
+            self.set_a(self.mem[((self.mem[sym::CrnDatPtr] as usize | (self.mem[sym::CrnDatPtr + 1] as usize) << 8) + self.reg.y as usize) & 0xffff]);
+            self.set_x(self.reg.a);
+            self.set_a(self.mem[sym::ByteHld]);
+            self.set_a(self.reg.a & 0x7f);
+            self.ExpClmSeq();
+            self.flags.c = false;
+            self.set_a(self.mem[sym::CrnDatPtr]);
+            let _r = (self.reg.a as u16) + (0x02) as u16 + (self.flags.c as u16);
+            self.flags.c = (_r >> 8) != 0;
+            self.set_a(_r as u8);
+            self.mem[sym::CrnDatPtr] = self.reg.a;
+            if self.flags.c {
+                let _v = self.mem[sym::CrnDatPtr + 1].wrapping_add(1);
+                self.mem[sym::CrnDatPtr + 1] = _v;
+                self.set_nz(_v);
             }
         }
+        self.set_a(self.mem[sym::YScrPos]);
+        let _o: u8 = 0xc0;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a < 0xc0 {
+            self.ExpandClm();
+            return;
+        }
+        return;
     }
 
     fn ExpClmSeq(&mut self) {
@@ -874,112 +746,30 @@ impl Cpu {
     }
 
     fn INVERTY(&mut self) {
-        let mut pc: u32 = 0;
+        self.set_x(0xbf);  // low line
+        self.set_y(0x00);  // high line
         loop {
-            match pc {
-                0 => {
-                    self.set_x(0xbf);  // low line
-                    self.set_y(0x00);  // high line
-                    pc = 6;
-                }
-                1 => {
-                    self.set_a(self.mem[(sym::YLO + self.reg.x as usize) & 0xffff]);
-                    self.stack.push(self.reg.a);
-                    self.set_a(self.mem[(sym::YLO + self.reg.y as usize) & 0xffff]);
-                    self.mem[(sym::YLO + self.reg.x as usize) & 0xffff] = self.reg.a;
-                    let _v = self.stack.pop().expect("pla on empty stack");
-                    self.set_a(_v);
-                    self.mem[(sym::YLO + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    self.set_a(self.mem[(sym::YHI + self.reg.x as usize) & 0xffff]);
-                    self.stack.push(self.reg.a);
-                    self.set_a(self.mem[(sym::YHI + self.reg.y as usize) & 0xffff]);
-                    self.mem[(sym::YHI + self.reg.x as usize) & 0xffff] = self.reg.a;
-                    let _v = self.stack.pop().expect("pla on empty stack");
-                    self.set_a(_v);
-                    self.mem[(sym::YHI + self.reg.y as usize) & 0xffff] = self.reg.a;
-                    self.set_x(self.reg.x.wrapping_sub(1));
-                    self.set_y(self.reg.y.wrapping_add(1));
-                    let _o: u8 = 0x60;
-                    self.flags.c = self.reg.y >= _o;
-                    self.flags.z = self.reg.y == _o;
-                    self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.y < 0x60 {
-                        pc = 6;
-                    } else {
-                        pc = 2;
-                    }
-                }
-                2 => {
-                    return;
-                }
-                3 => {
-                    self.set_a(0x41);
-                    self.set_x(self.mem[sym::BBundID]);
-                    let _o: u8 = 0xa9;
-                    self.flags.c = self.reg.x >= _o;
-                    self.flags.z = self.reg.x == _o;
-                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.x == 0xa9 {
-                        pc = 5;
-                    } else {
-                        pc = 4;
-                    }
-                }
-                4 => {
-                    self.set_a(0x42);
-                    pc = 5;
-                }
-                5 => {
-                    self.mem[sym::msg2] = self.reg.a;
-                    self.blackout();
-                    self.mem[sym::RAMWRTmain] = self.reg.a;
-                    self.set_x(0x00);
-                    pc = 6;
-                }
-                6 => {
-                    self.set_a(self.mem[(sym::msg1 + self.reg.x as usize) & 0xffff]);
-                    let _o: u8 = 0x40;
-                    self.flags.c = self.reg.a >= _o;
-                    self.flags.z = self.reg.a == _o;
-                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0x40 {
-                        pc = 8;
-                    } else {
-                        pc = 7;
-                    }
-                }
-                7 => {
-                    self.mem[(0x052a + self.reg.x as usize) & 0xffff] = self.reg.a;
-                    self.set_x(self.reg.x.wrapping_add(1));
-                    if (self.reg.x as i8) >= 0 {
-                        pc = 6;
-                    } else {
-                        pc = 8;
-                    }
-                }
-                8 => {
-                    self.mem[sym::RAMWRTaux] = self.reg.a;
-                    self.whoop();
-                    pc = 9;
-                }
-                9 => {
-                    self.set_a(self.mem[0xc000]);
-                    self.set_a(self.reg.a | self.mem[0xc061]);
-                    self.set_a(self.reg.a | self.mem[0xc062]);
-                    if (self.reg.a as i8) >= 0 {
-                        pc = 9;
-                    } else {
-                        pc = 10;
-                    }
-                }
-                10 => {
-                    self.mem[0xc010] = self.reg.a;
-                    self.clr();
-                    return;
-                }
-                _ => unreachable!(),
+            self.set_a(self.mem[(sym::YLO + self.reg.x as usize) & 0xffff]);
+            let tmp0 = self.reg.a;
+            self.mem[(sym::YLO + self.reg.x as usize) & 0xffff] = self.mem[(sym::YLO + self.reg.y as usize) & 0xffff];
+            self.reg.a = tmp0;
+            self.mem[(sym::YLO + self.reg.y as usize) & 0xffff] = self.reg.a;
+            self.set_a(self.mem[(sym::YHI + self.reg.x as usize) & 0xffff]);
+            let tmp1 = self.reg.a;
+            self.mem[(sym::YHI + self.reg.x as usize) & 0xffff] = self.mem[(sym::YHI + self.reg.y as usize) & 0xffff];
+            self.reg.a = tmp1;
+            self.mem[(sym::YHI + self.reg.y as usize) & 0xffff] = self.reg.a;
+            self.set_x(self.reg.x.wrapping_sub(1));
+            self.set_y(self.reg.y.wrapping_add(1));
+            let _o: u8 = 0x60;
+            self.flags.c = self.reg.y >= _o;
+            self.flags.z = self.reg.y == _o;
+            self.flags.n = (self.reg.y.wrapping_sub(_o) >> 7) != 0;
+            if !(self.reg.y < 0x60) {
+                break;
             }
         }
+        return;
     }
 
     fn PROMPT(&mut self) {

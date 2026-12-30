@@ -508,14 +508,14 @@ impl Cpu {
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a != 0x14 {
-                        pc = 21;
+                        pc = 3;
                     } else {
                         pc = 2;
                     }
                 }
                 2 => {
                     self.InsideBlock();
-                    pc = 21;
+                    pc = 3;
                 }
                 3 => {
                     self.cmpspace();
@@ -829,8 +829,8 @@ impl Cpu {
         }
     }
 
-    // aliases: startfall
-    fn _3ano(&mut self) {
+    // aliases: :no
+    fn startfall(&mut self) {
         let mut pc: u32 = 0;
         loop {
             match pc {
@@ -1296,6 +1296,10 @@ impl Cpu {
                                         return;
                                     }
                                 }
+                                let _o: u8 = 0x6d;
+                                self.flags.c = self.reg.x >= _o;
+                                self.flags.z = self.reg.x == _o;
+                                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
                                 if self.reg.x == 0x6d {
                                     self.crouching();
                                     return;
@@ -1315,13 +1319,22 @@ impl Cpu {
         }
         self.set_a(self.mem[sym::CharPosn]);
         match self.reg.a {
-            0x0f | 0xa6 | 0x9e | 0xab => {
+            0x0f | 0xa6 | 0x9e => {
                 self.set_a(0x47);
                 self.jumpseq();
                 return;
             }
             _ => {}
         }
+        let _o: u8 = 0xab;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0xab {
+            return;
+        }
+        self.set_a(0x47);
+        self.jumpseq();
         return;
     }
 
@@ -1355,23 +1368,47 @@ impl Cpu {
 
     fn FightCtrl(&mut self) {
         self.set_a(self.mem[sym::CharAction]);
+        let _o: u8 = 0x02;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x02 {
             return;
         }
         'b13: {
             'b7: {
                 self.getunderft();
+                let _o: u8 = 0x0b;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a != 0x0b {
                     self.set_a(self.mem[sym::EnemyAlert]);
+                    let _o: u8 = 0x02;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a < 0x02 {
                         break 'b7;
                     }
                 }
                 self.getopdist();
+                let _o: u8 = 0x5a;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a < 0x5a {
                     break 'b13;
                 } else {
+                    let _o: u8 = 0x80;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if self.reg.a >= 0x80 {
+                        let _o: u8 = 0xfc;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                         if self.reg.a >= 0xfc {
                             break 'b13;
                         } else {
@@ -1389,11 +1426,19 @@ impl Cpu {
                         break 'b10;
                     }
                 }
+                let _o: u8 = 0x02;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a >= 0x02 {
                     break 'b13;
                 }
             }
             self.set_x(self.mem[sym::CharPosn]);
+            let _o: u8 = 0xab;
+            self.flags.c = self.reg.x >= _o;
+            self.flags.z = self.reg.x == _o;
+            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
             if self.reg.x != 0xab {
                 return;
             }
@@ -1405,6 +1450,10 @@ impl Cpu {
         }
         'b20: {
             self.set_x(self.mem[sym::CharPosn]);
+            let _o: u8 = 0xa1;
+            self.flags.c = self.reg.x >= _o;
+            self.flags.z = self.reg.x == _o;
+            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
             if self.reg.x != 0xa1 {
                 self.set_a(self.mem[sym::clrbtn]);
                 if (self.reg.a as i8) >= 0 {
@@ -1425,6 +1474,10 @@ impl Cpu {
             }
             self.DoStrike();
             self.set_a(self.mem[sym::clrbtn]);
+            let _o: u8 = 0x01;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
             if self.reg.a == 0x01 {
                 return;
             }
@@ -1449,41 +1502,6 @@ impl Cpu {
             return;
         }
         self.set_x(self.mem[sym::CharPosn]);
-        match self.reg.x {
-            0x9e | 0xaa | 0xab => {
-                self.mem[sym::clrD] = 0x01;
-                self.mem[sym::CharSword] = 0x00;
-                self.set_a(self.mem[sym::CharID]);
-                if self.reg.a == 0x00 {
-                    self.mem[sym::offguard] = 0x01;
-                    self.mem[sym::refract] = 0x09;
-                    self.mem[sym::heroic] = 0x00;
-                    self.set_a(0x5d);
-                    self.jumpseq();
-                    return;
-                }
-                if self.reg.a == 0x01 {
-                    self.set_a(0x5c);
-                    self.jumpseq();
-                    return;
-                }
-                self.set_a(0x57);
-                self.jumpseq();
-                return;
-            }
-            _ => {}
-        }
-        return;
-    }
-
-    fn DoTurnEng(&mut self) {
-        self.set_a(0x3c);
-        self.jumpseq();
-        return;
-    }
-
-    fn DoBlock(&mut self) {
-        self.set_x(self.mem[sym::CharPosn]);
         let _o: u8 = 0x9e;
         self.flags.c = self.reg.x >= _o;
         self.flags.z = self.reg.x == _o;
@@ -1499,37 +1517,219 @@ impl Cpu {
                 self.flags.z = self.reg.x == _o;
                 self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.x != 0xab {
-                    let _o: u8 = 0xa8;
+                    return;
+                }
+            }
+        }
+        self.mem[sym::clrD] = 0x01;
+        self.mem[sym::CharSword] = 0x00;
+        self.set_a(self.mem[sym::CharID]);
+        if self.reg.a == 0x00 {
+            self.mem[sym::offguard] = 0x01;
+            self.mem[sym::refract] = 0x09;
+            self.mem[sym::heroic] = 0x00;
+            self.set_a(0x5d);
+            self.jumpseq();
+            return;
+        }
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a == 0x01 {
+            self.set_a(0x5c);
+            self.jumpseq();
+            return;
+        }
+        self.set_a(0x57);
+        self.jumpseq();
+        return;
+    }
+
+    fn DoTurnEng(&mut self) {
+        self.set_a(0x3c);
+        self.jumpseq();
+        return;
+    }
+
+    fn DoBlock(&mut self) {
+        'b18: {
+            self.set_x(self.mem[sym::CharPosn]);
+            let _o: u8 = 0x9e;
+            self.flags.c = self.reg.x >= _o;
+            self.flags.z = self.reg.x == _o;
+            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.x != 0x9e {
+                let _o: u8 = 0xaa;
+                self.flags.c = self.reg.x >= _o;
+                self.flags.z = self.reg.x == _o;
+                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.x != 0xaa {
+                    let _o: u8 = 0xab;
                     self.flags.c = self.reg.x >= _o;
                     self.flags.z = self.reg.x == _o;
                     self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.x != 0xa8 {
-                        let _o: u8 = 0xa5;
+                    if self.reg.x != 0xab {
+                        let _o: u8 = 0xa8;
                         self.flags.c = self.reg.x >= _o;
                         self.flags.z = self.reg.x == _o;
                         self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.x != 0xa5 {
-                            let _o: u8 = 0xa7;
+                        if self.reg.x != 0xa8 {
+                            let _o: u8 = 0xa5;
                             self.flags.c = self.reg.x >= _o;
                             self.flags.z = self.reg.x == _o;
                             self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                            if self.reg.x == 0xa7 {
-                                self.set_a(0x3d);
-                                self.set_x(0x01);
-                                self.mem[sym::clrU] = self.reg.x;
-                                self.jumpseq();
-                                return;
+                            if self.reg.x != 0xa5 {
+                                let _o: u8 = 0xa7;
+                                self.flags.c = self.reg.x >= _o;
+                                self.flags.z = self.reg.x == _o;
+                                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.x == 0xa7 {
+                                    self.set_a(0x3d);
+                                    break 'b18;
+                                } else {
+                                    return;
+                                }
                             }
-                            return;
                         }
                     }
                 }
             }
-        }
-        'b32: {
-            self.set_a(0x42);
-            if self.reg.a != 0x00 {
-                break 'b32;
+            self.getopdist();
+            let _o: u8 = 0x20;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a < 0x20 {
+                self.set_a(0x3e);
+                self.set_x(self.mem[sym::CharID]);
+                if self.reg.x == 0x00 {
+                    self.set_x(self.mem[sym::OpPosn]);
+                    let _o: u8 = 0xa8;
+                    self.flags.c = self.reg.x >= _o;
+                    self.flags.z = self.reg.x == _o;
+                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.x == 0xa8 {
+                        return;
+                    }
+                    let _o: u8 = 0x97;
+                    self.flags.c = self.reg.x >= _o;
+                    self.flags.z = self.reg.x == _o;
+                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.x == 0x97 {
+                        break 'b18;
+                    } else {
+                        let _o: u8 = 0x98;
+                        self.flags.c = self.reg.x >= _o;
+                        self.flags.z = self.reg.x == _o;
+                        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.x == 0x98 {
+                            break 'b18;
+                        } else {
+                            let _o: u8 = 0xa2;
+                            self.flags.c = self.reg.x >= _o;
+                            self.flags.z = self.reg.x == _o;
+                            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.x == 0xa2 {
+                                break 'b18;
+                            } else {
+                                let _o: u8 = 0x99;
+                                self.flags.c = self.reg.x >= _o;
+                                self.flags.z = self.reg.x == _o;
+                                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.x == 0x99 {
+                                    self.DoBlock_3adoit();
+                                    self.animchar();
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    self.set_x(self.mem[sym::OpPosn]);
+                    let _o: u8 = 0x98;
+                    self.flags.c = self.reg.x >= _o;
+                    self.flags.z = self.reg.x == _o;
+                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.x == 0x98 {
+                        break 'b18;
+                    } else {
+                        return;
+                    }
+                }
+            }
+            'b34: {
+                self.set_a(self.mem[sym::CharID]);
+                if self.reg.a == 0x00 {
+                    self.set_a(0x3e);
+                    if self.reg.a != 0x00 {
+                        break 'b18;
+                    } else {
+                        'b32: {
+                            let _o: u8 = 0x9d;
+                            self.flags.c = self.reg.x >= _o;
+                            self.flags.z = self.reg.x == _o;
+                            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.x != 0x9d {
+                                let _o: u8 = 0x9e;
+                                self.flags.c = self.reg.x >= _o;
+                                self.flags.z = self.reg.x == _o;
+                                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.x != 0x9e {
+                                    let _o: u8 = 0xaa;
+                                    self.flags.c = self.reg.x >= _o;
+                                    self.flags.z = self.reg.x == _o;
+                                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                    if self.reg.x != 0xaa {
+                                        let _o: u8 = 0xab;
+                                        self.flags.c = self.reg.x >= _o;
+                                        self.flags.z = self.reg.x == _o;
+                                        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                        if self.reg.x != 0xab {
+                                            let _o: u8 = 0xa5;
+                                            self.flags.c = self.reg.x >= _o;
+                                            self.flags.z = self.reg.x == _o;
+                                            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                            if self.reg.x != 0xa5 {
+                                                let _o: u8 = 0x96;
+                                                self.flags.c = self.reg.x >= _o;
+                                                self.flags.z = self.reg.x == _o;
+                                                self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                                if self.reg.x != 0x96 {
+                                                    let _o: u8 = 0xa1;
+                                                    self.flags.c = self.reg.x >= _o;
+                                                    self.flags.z = self.reg.x == _o;
+                                                    self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+                                                    if self.reg.x != 0xa1 {
+                                                        return;
+                                                    }
+                                                }
+                                                self.set_a(0x42);
+                                                if self.reg.a != 0x00 {
+                                                    break 'b32;
+                                                } else {
+                                                    break 'b34;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            self.set_a(self.mem[sym::CharID]);
+                            if self.reg.a == 0x00 {
+                                self.set_a(0x4b);
+                                if self.reg.a != 0x00 {
+                                    break 'b32;
+                                }
+                            }
+                            self.set_a(0x3a);
+                        }
+                        self.set_x(0x01);
+                        self.mem[sym::clrbtn] = self.reg.x;
+                        self.jumpseq();
+                        return;
+                    }
+                }
             }
             self.set_x(self.mem[sym::CharPosn]);
             let _o: u8 = 0x9e;
@@ -1558,13 +1758,13 @@ impl Cpu {
             return;
         }
         self.set_x(0x01);
-        self.mem[sym::clrbtn] = self.reg.x;
+        self.mem[sym::clrU] = self.reg.x;
         self.jumpseq();
         return;
     }
 
     fn DoStrike(&mut self) {
-        'b17: {
+        'b11: {
             let _o: u8 = 0x9d;
             self.flags.c = self.reg.x >= _o;
             self.flags.z = self.reg.x == _o;
@@ -1604,47 +1804,51 @@ impl Cpu {
                                     }
                                 }
                                 self.set_a(0x42);
-                                if self.reg.a == 0x00 {
+                                if self.reg.a != 0x00 {
+                                    break 'b11;
+                                } else {
                                     self.set_x(self.mem[sym::CharPosn]);
                                     let _o: u8 = 0x9e;
                                     self.flags.c = self.reg.x >= _o;
                                     self.flags.z = self.reg.x == _o;
                                     self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                    if self.reg.x == 0x9e {
-                                        break 'b17;
-                                    } else {
+                                    if self.reg.x != 0x9e {
                                         let _o: u8 = 0xaa;
                                         self.flags.c = self.reg.x >= _o;
                                         self.flags.z = self.reg.x == _o;
                                         self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                        if self.reg.x == 0xaa {
-                                            break 'b17;
-                                        } else {
+                                        if self.reg.x != 0xaa {
                                             let _o: u8 = 0xab;
                                             self.flags.c = self.reg.x >= _o;
                                             self.flags.z = self.reg.x == _o;
                                             self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
-                                            if self.reg.x == 0xab {
-                                                break 'b17;
-                                            } else {
+                                            if self.reg.x != 0xab {
                                                 return;
                                             }
                                         }
                                     }
+                                    self.set_a(0x39);
+                                    self.set_x(0x01);
+                                    self.mem[sym::clrB] = self.reg.x;
+                                    self.jumpseq();
+                                    return;
                                 }
-                                self.set_x(0x01);
-                                self.mem[sym::clrbtn] = self.reg.x;
-                                self.jumpseq();
-                                return;
                             }
                         }
                     }
                 }
             }
+            self.set_a(self.mem[sym::CharID]);
+            if self.reg.a == 0x00 {
+                self.set_a(0x4b);
+                if self.reg.a != 0x00 {
+                    break 'b11;
+                }
+            }
+            self.set_a(0x3a);
         }
-        self.set_a(0x39);
         self.set_x(0x01);
-        self.mem[sym::clrB] = self.reg.x;
+        self.mem[sym::clrbtn] = self.reg.x;
         self.jumpseq();
         return;
     }
@@ -1652,7 +1856,7 @@ impl Cpu {
     fn DoRetreat(&mut self) {
         self.set_x(self.mem[sym::CharPosn]);
         match self.reg.x {
-            0x9e | 0xaa | 0xab => {
+            0x9e | 0xaa => {
                 self.set_a(0x39);
                 self.set_x(0x01);
                 self.mem[sym::clrB] = self.reg.x;
@@ -1661,13 +1865,24 @@ impl Cpu {
             }
             _ => {}
         }
+        let _o: u8 = 0xab;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.x != 0xab {
+            return;
+        }
+        self.set_a(0x39);
+        self.set_x(0x01);
+        self.mem[sym::clrB] = self.reg.x;
+        self.jumpseq();
         return;
     }
 
     fn DoAdvance(&mut self) {
         self.set_x(self.mem[sym::CharPosn]);
         match self.reg.x {
-            0x9e | 0xaa | 0xab => {
+            0x9e | 0xaa => {
                 'b7: {
                     self.set_a(self.mem[sym::CharID]);
                     if self.reg.a == 0x00 {
@@ -1685,6 +1900,26 @@ impl Cpu {
             }
             _ => {}
         }
+        let _o: u8 = 0xab;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.x != 0xab {
+            return;
+        }
+        'b7: {
+            self.set_a(self.mem[sym::CharID]);
+            if self.reg.a == 0x00 {
+                self.set_a(0x56);
+                if self.reg.a != 0x00 {
+                    break 'b7;
+                }
+            }
+            self.set_a(0x38);
+        }
+        self.set_x(0x01);
+        self.mem[sym::clrF] = self.reg.x;
+        self.jumpseq();
         return;
     }
 
@@ -1989,6 +2224,10 @@ impl Cpu {
             }
         }
         self.set_a(self.mem[sym::JSTKY]);
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == 0x01 {
             self.set_a(self.mem[sym::clrF]);
             if (self.reg.a as i8) >= 0 {
@@ -2227,6 +2466,10 @@ impl Cpu {
         if self.reg.x == 0x01 {
             if self.reg.y != 0x12 {
                 self.getfwddist();
+                let _o: u8 = 0x08;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a < 0x08 {
                     self.set_a(self.mem[sym::clrF]);
                     if (self.reg.a as i8) >= 0 {
@@ -2893,6 +3136,10 @@ impl Cpu {
             }
             self.getinfront();
             if self.reg.a != 0x0a {
+                let _o: u8 = 0x16;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if self.reg.a != 0x16 {
                     break 'b6;
                 }
@@ -2962,9 +3209,9 @@ impl Cpu {
         return;
     }
 
-    fn _3adoit(&mut self) {
+    fn DoBlock_3adoit(&mut self) {
         self.set_x(0x01);
-        self.mem[sym::clrF] = self.reg.x;
+        self.mem[sym::clrU] = self.reg.x;
         self.jumpseq();
         return;
     }

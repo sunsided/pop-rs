@@ -455,6 +455,10 @@ impl Cpu {
         let _r = (self.reg.a as u16) + (!0x03_u8) as u16 + (self.flags.c as u16);
         self.flags.c = (_r >> 8) != 0;
         self.set_a(_r as u8);
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a < 0x06 {
             self.flags.c = false;
             let _r = (self.reg.a as u16) + (0x0a) as u16 + (self.flags.c as u16);
@@ -1931,6 +1935,10 @@ impl Cpu {
             _ => {}
         }
         self.set_a(self.mem[sym::CharID]);
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == 0x01 {
             return;
         }
@@ -1940,8 +1948,30 @@ impl Cpu {
         return;
     }
 
+    fn MIRAPPEAR(&mut self) {
+        self.set_a(self.mem[sym::level]);
+        let _o: u8 = 0x04;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x04 {
+            return;
+        }
+        self.set_a(0x04);
+        self.set_x(0x04);
+        self.set_y(0x00);
+        self.rdblock();
+        self.set_a(0x0d);
+        self.mem[((self.mem[sym::BlueType] as usize | (self.mem[sym::BlueType + 1] as usize) << 8) + self.reg.y as usize) & 0xffff] = self.reg.a;
+        return;
+    }
+
     fn _3atrigloose(&mut self) {
         self.rdblock1();
+        let _o: u8 = 0x0b;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != 0x0b {
             return;
         }

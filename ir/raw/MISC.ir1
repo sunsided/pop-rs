@@ -414,6 +414,51 @@ fn REFLECTION {
   return                           ; MISC.S:473
 }
 
+fn getreflect {
+  a = *CharBlockX@0x0044        ; MISC.S:529
+  call getblockej                  ; MISC.S:530
+  c = 0                            ; MISC.S:531
+  a = a + #angle+3 + c              ; MISC.S:532
+  *mirrx@0x00b0 = a            ; MISC.S:533
+  call getdist                  ; MISC.S:535
+  x = *CharFace@0x0043        ; MISC.S:537
+  if mi goto :left       ; MISC.S:538
+  a = a ^ #0xff              ; MISC.S:540
+  c = 0                            ; MISC.S:541
+  a = a + #0x0e + c              ; MISC.S:542
+:left:
+  c = 1                            ; MISC.S:544
+  a = a - #0x02 - (1 - c)        ; MISC.S:545
+  *dmirr@0x00b1 = a            ; MISC.S:546
+  a = *mirrx@0x00b0        ; MISC.S:548
+  a = a << 1                       ; MISC.S:549
+  c = 1                            ; MISC.S:550
+  a = a - *CharX@0x0041 - (1 - c) ; MISC.S:551
+  *CharX@0x0041 = a            ; MISC.S:552
+  a = *CharFace@0x0043        ; MISC.S:554
+  a = a ^ #0xff              ; MISC.S:555
+  *CharFace@0x0043 = a            ; MISC.S:556
+]rts:
+  return                           ; MISC.S:558
+}
+
+fn CreateShad {
+  call getreflect                  ; MISC.S:564
+  a = #0x00                  ; MISC.S:566
+  *createshad@0x00e5 = a            ; MISC.S:567
+  a = #0x01                  ; MISC.S:569
+  *CharID@0x004d = a            ; MISC.S:570
+  a = #MirrorCrack                  ; MISC.S:572
+  call addsound                  ; MISC.S:573
+  call SaveShad                  ; MISC.S:575
+  a = *MaxKidStr@0x00d0        ; MISC.S:577
+  *MaxOppStr@0x00dc = a            ; MISC.S:578
+  *OppStrength@0x00cc = a            ; MISC.S:579
+  a = #0x01                  ; MISC.S:580
+  *KidStrength@0x00ce = a            ; MISC.S:581
+  tail_call markmeters                ; MISC.S:582
+}
+
 fn BONESRISE {
   a = *level@0x03f4        ; MISC.S:596
   cmp a, #0x03              ; MISC.S:597
@@ -503,51 +548,6 @@ DECSTR:
   return                           ; MISC.S:712
 ]rts:
   return                           ; MISC.S:558
-}
-
-fn getreflect {
-  a = *CharBlockX@0x0044        ; MISC.S:529
-  call getblockej                  ; MISC.S:530
-  c = 0                            ; MISC.S:531
-  a = a + #angle+3 + c              ; MISC.S:532
-  *mirrx@0x00b0 = a            ; MISC.S:533
-  call getdist                  ; MISC.S:535
-  x = *CharFace@0x0043        ; MISC.S:537
-  if mi goto :left       ; MISC.S:538
-  a = a ^ #0xff              ; MISC.S:540
-  c = 0                            ; MISC.S:541
-  a = a + #0x0e + c              ; MISC.S:542
-:left:
-  c = 1                            ; MISC.S:544
-  a = a - #0x02 - (1 - c)        ; MISC.S:545
-  *dmirr@0x00b1 = a            ; MISC.S:546
-  a = *mirrx@0x00b0        ; MISC.S:548
-  a = a << 1                       ; MISC.S:549
-  c = 1                            ; MISC.S:550
-  a = a - *CharX@0x0041 - (1 - c) ; MISC.S:551
-  *CharX@0x0041 = a            ; MISC.S:552
-  a = *CharFace@0x0043        ; MISC.S:554
-  a = a ^ #0xff              ; MISC.S:555
-  *CharFace@0x0043 = a            ; MISC.S:556
-]rts:
-  return                           ; MISC.S:558
-}
-
-fn CreateShad {
-  call getreflect                  ; MISC.S:564
-  a = #0x00                  ; MISC.S:566
-  *createshad@0x00e5 = a            ; MISC.S:567
-  a = #0x01                  ; MISC.S:569
-  *CharID@0x004d = a            ; MISC.S:570
-  a = #MirrorCrack                  ; MISC.S:572
-  call addsound                  ; MISC.S:573
-  call SaveShad                  ; MISC.S:575
-  a = *MaxKidStr@0x00d0        ; MISC.S:577
-  *MaxOppStr@0x00dc = a            ; MISC.S:578
-  *OppStrength@0x00cc = a            ; MISC.S:579
-  a = #0x01                  ; MISC.S:580
-  *KidStrength@0x00ce = a            ; MISC.S:581
-  tail_call markmeters                ; MISC.S:582
 }
 
 fn DECSTR {
@@ -735,7 +735,7 @@ fn CHECKALERT {
 :safe:
   a = #0x00                  ; MISC.S:966
   *EnemyAlert@0x00d1 = a            ; MISC.S:967
-]rts:
+]rts_2:
   return                           ; MISC.S:968
 :rdblock:
   call getblockxp                  ; MISC.S:974

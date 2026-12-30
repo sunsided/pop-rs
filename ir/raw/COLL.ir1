@@ -435,11 +435,11 @@ AirBump:
   *CharX@0x0041 = a            ; COLL.S:688
   a = *CharAction@0x0046        ; COLL.S:690
   cmp a, #0x04              ; COLL.S:691
-  if ne goto :3       ; COLL.S:692
+  if ne goto :3_2       ; COLL.S:692
   a = #0x00                  ; COLL.S:694
   *CharXVel@0x0047 = a            ; COLL.S:695
   if eq goto :smackwall       ; COLL.S:696
-:3:
+:3_2:
   a = #bumpfall                  ; COLL.S:698
   call jumpseq                  ; COLL.S:699
   call animchar                  ; COLL.S:700
@@ -475,7 +475,7 @@ BumpSound:
   tail_call addsound                ; COLL.S:708
 }
 
-fn :smackwall  (aka BumpSound) {
+fn BumpSound  (aka :smackwall) {
   a = #0x01                  ; COLL.S:705
   *alertguard@0x00e4 = a            ; COLL.S:706
   a = #SmackWall                  ; COLL.S:707
@@ -661,7 +661,7 @@ DBarr:
   a = *CDLeftEj@0x00be        ; COLL.S:979
   c = 1                            ; COLL.S:980
   a = a - *ztemp@0x00e9 - (1 - c) ; COLL.S:981
-]rts:
+]rts_2:
   return                           ; COLL.S:983
 }
 

@@ -243,47 +243,6 @@ fn ExpandClm  (aka :Loop) {
   cmp a, #0xc0              ; UNPACK.S:399
   if a < #0xc0 goto :Loop  ; UNPACK.S:400
   return                           ; UNPACK.S:402
-:Loop:
-  y = #0x00                  ; UNPACK.S:296
-  a = *(CrnDatPtr@0x00f0)[y]   ; UNPACK.S:297
-  cmp a, #0xff              ; UNPACK.S:298
-  if a == #0xff goto :Done  ; UNPACK.S:299
-  *ByteHld@0x00f4 = a            ; UNPACK.S:301
-  a = a & #0x80              ; UNPACK.S:302
-  if a == #0x00 goto :ExpandOne  ; UNPACK.S:303
-  a = *ByteHld@0x00f4        ; UNPACK.S:305
-  a = a & #0x7f              ; UNPACK.S:306
-  if a == #0x00 goto :NewCoord  ; UNPACK.S:307
-  x = a                            ; UNPACK.S:309
-  y = #0x01                  ; UNPACK.S:311
-  a = *(CrnDatPtr@0x00f0)[y]   ; UNPACK.S:312
-  call ExpClmSeq1                  ; UNPACK.S:313
-  c = 0                            ; UNPACK.S:315
-  a = *CrnDatPtr@0x00f0        ; UNPACK.S:316
-  a = a + #0x02 + c              ; UNPACK.S:317
-  *CrnDatPtr@0x00f0 = a            ; UNPACK.S:318
-  if cc goto :a4       ; UNPACK.S:319
-  *CrnDatPtr+1@0x00f1 += 1                         ; UNPACK.S:320
-  goto :a4                ; UNPACK.S:321
-:Done:
-  *RAMRDmain@0xc002 = a            ; UNPACK.S:356
-]rts:
-  return                           ; UNPACK.S:357
-:NewCoord:
-  y = #0x01                  ; UNPACK.S:325
-  a = *(CrnDatPtr@0x00f0)[y]   ; UNPACK.S:326
-  *XClmPos@0x00f2 = a            ; UNPACK.S:327
-  y = #0x02                  ; UNPACK.S:329
-  a = *(CrnDatPtr@0x00f0)[y]   ; UNPACK.S:330
-  *YScrPos@0x00f3 = a            ; UNPACK.S:331
-  c = 0                            ; UNPACK.S:333
-  a = *CrnDatPtr@0x00f0        ; UNPACK.S:334
-  a = a + #0x03 + c              ; UNPACK.S:335
-  *CrnDatPtr@0x00f0 = a            ; UNPACK.S:336
-  if cc goto :a7       ; UNPACK.S:337
-  *CrnDatPtr+1@0x00f1 += 1                         ; UNPACK.S:338
-:a7:
-  goto :Next                ; UNPACK.S:340
 }
 
 fn ExpClmSeq {
@@ -353,7 +312,7 @@ DELTAEXPPOP:
   *PAGE2off@0xc054 = a            ; UNPACK.S:526
   *RAMRDaux@0xc003 = a            ; UNPACK.S:527
   *RAMWRTaux@0xc005 = a            ; UNPACK.S:528
-]rts:
+]rts_2:
   return                           ; UNPACK.S:529
 }
 
@@ -372,7 +331,7 @@ DELTAEXPPOP:
   *PAGE2off@0xc054 = a            ; UNPACK.S:526
   *RAMRDaux@0xc003 = a            ; UNPACK.S:527
   *RAMWRTaux@0xc005 = a            ; UNPACK.S:528
-]rts:
+]rts_2:
   return                           ; UNPACK.S:529
 }
 
@@ -445,13 +404,13 @@ PROMPT:
   call blackout                  ; UNPACK.S:590
   *RAMWRTmain@0xc004 = a            ; UNPACK.S:592
   x = #0x00                  ; UNPACK.S:594
-:loop:
+:loop_2:
   a = *(msg1@0x03bd + x)   ; UNPACK.S:595
   cmp a, #"@"              ; UNPACK.S:596
   if a == #"@" goto :done  ; UNPACK.S:597
   *($528+2@0x052a + x) = a   ; UNPACK.S:598
   x += 1                         ; UNPACK.S:599
-  if x >=0 goto :loop  ; UNPACK.S:600
+  if x >=0 goto :loop_2  ; UNPACK.S:600
 :done:
   *RAMWRTaux@0xc005 = a            ; UNPACK.S:602
   call whoop                  ; UNPACK.S:603

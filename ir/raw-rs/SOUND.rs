@@ -124,6 +124,10 @@ impl Cpu {
     fn makesound(&mut self) {
         self.flags.c = (self.reg.a >> 7) != 0;
         self.set_a(self.reg.a.wrapping_shl(1));
+        let _o: u8 = 0x28;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x28 {
             return;
         }

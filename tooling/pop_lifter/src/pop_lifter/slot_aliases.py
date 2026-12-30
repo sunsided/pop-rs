@@ -53,8 +53,7 @@ def _head_jump_targets(ast: ProgramAST, segment: str) -> list[str] | None:
 
     The table is the contiguous run of `jmp` instructions immediately
     after the `org org` directive; blank and comment lines within the
-    run are skipped, and the first non-`jmp` code line (`lst`, `put`, …)
-    ends it.
+    run are skipped, and the first other code line (`lst`, `put`, …) ends it.
     """
     file_ast = next(
         (f for f in ast.files if Path(f.path).stem.lower() == segment.lower()),
@@ -78,7 +77,9 @@ def _head_jump_targets(ast: ProgramAST, segment: str) -> list[str] | None:
     for ln in file_ast.lines[start + 1:]:
         if ln.is_blank:
             continue
-        if ln.mnemonic == "jmp":
+        if ln.mnemonic == "clc":
+            continue  # `clc` / `bcc TARGET`: a relocatable three-byte jump
+        if ln.mnemonic in ("jmp", "bcc"):
             targets.append((ln.operand or "").strip())
         else:
             break

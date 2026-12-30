@@ -217,6 +217,34 @@ impl Cpu {
         return;
     }
 
+    fn ResumeGame(&mut self) {
+        self.flipdisk();
+        self.set_a(0xad);
+        self.mem[sym::BBundID] = self.reg.a;
+        self.loadgame();
+        self.set_a(self.mem[sym::SavLevel]);
+        if (self.reg.a as i8) >= 0 {
+            self.mem[sym::origstrength] = self.mem[sym::SavStrength];
+            self.mem[sym::FrameCount + 1] = self.mem[sym::SavTimer + 1];
+            self.mem[sym::FrameCount] = self.mem[sym::SavTimer];
+            self.mem[sym::NextTimeMsg] = self.mem[sym::SavNextMsg];
+            self.mem[sym::timerequest] = 0x01;
+            self.mem[sym::yellowflag] = 0x80;
+            self.set_a(self.mem[sym::SavLevel]);
+            self.mem[sym::level] = self.reg.a;
+            self.mem[sym::NextLevel] = self.reg.a;
+            self.RESTART();
+            return;
+        }
+        self.flipdisk();
+        self.mem[sym::BBundID] = 0xa9;
+        self.set_a(0x01);
+        self.mem[sym::level] = self.reg.a;
+        self.mem[sym::NextLevel] = self.reg.a;
+        self.RESTART();
+        return;
+    }
+
     fn initgame(&mut self) {
         self.mem[sym::blackflag] = 0x00;
         self.mem[sym::redrawflg] = 0x00;
@@ -352,7 +380,8 @@ impl Cpu {
         self.flags.c = self.reg.a >= _o;
         self.flags.z = self.reg.a == _o;
         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if self.reg.a != 0x0e {
+        if self.reg.a == 0x0e {
+        } else {
             self.set_a(0x01);
             self.mem[sym::timerequest] = self.reg.a;
         }
@@ -363,20 +392,156 @@ impl Cpu {
         self.flags.c = self.reg.a >= _o;
         self.flags.z = self.reg.a == _o;
         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if self.reg.a < 0x0f {
-            let _o: u8 = 0x01;
+        if self.reg.a >= 0x0f {
+            self.set_a(self.mem[sym::level]);
+            self.mem[sym::NextLevel] = self.reg.a;
+            self.RESTART();
+            return;
+        }
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a >= 0x01 {
+            self.set_x(0xad);
+            let _o: u8 = 0x03;
             self.flags.c = self.reg.a >= _o;
             self.flags.z = self.reg.a == _o;
             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if self.reg.a >= 0x01 {
-                self.set_x(0xad);
-                let _o: u8 = 0x03;
-                self.flags.c = self.reg.a >= _o;
-                self.flags.z = self.reg.a == _o;
-                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if self.reg.a < 0x03 {
-                    self.set_x(0xa9);
+            if self.reg.a >= 0x03 {
+            } else {
+                self.set_x(0xa9);
+            }
+            let _o: u8 = self.mem[sym::BBundID];
+            self.flags.c = self.reg.x >= _o;
+            self.flags.z = self.reg.x == _o;
+            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.x == self.mem[sym::BBundID] {
+            } else {
+                self.mem[sym::BBundID] = self.reg.x;
+                self.flipdisk();
+            }
+            self.set_a(self.mem[sym::NextLevel]);
+            self.mem[sym::level] = self.reg.a;
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x02 {
+                self.set_a(0x01);
+                self.stack.push(self.reg.a);
+                loop {
+                    self.cutprincess();
+                    self.setrecheck0();
+                    self.recheckyel();
+                    if self.flags.z {
+                        break;
+                    }
                 }
+                let _v = self.stack.pop().expect("pla on empty stack");
+                self.set_a(_v);
+                self.playcut();
+                self.RESTART();
+                return;
+            }
+            let _o: u8 = 0x04;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x04 {
+                self.set_a(0x02);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x03);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
                 self.addsfx();
                 self.chgmeters();
                 self.cutcheck();
@@ -394,89 +559,1278 @@ impl Cpu {
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a == 0x0c {
-                            self.set_a(self.mem[sym::KidScrn]);
-                            let _o: u8 = 0x17;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
                             self.flags.c = self.reg.a >= _o;
                             self.flags.z = self.reg.a == _o;
                             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                            if self.reg.a == 0x17 {
-                                let _v = self.mem[sym::NextLevel].wrapping_add(1);
-                                self.mem[sym::NextLevel] = _v;
-                                self.set_nz(_v);
-                                self.mem[sym::skipmessage] = 0x01;
-                                self.LoadNext1();
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
                                 return;
                             }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
                         }
-                    } else {
                         self.set_a(self.mem[sym::KidScrn]);
-                        let _o: u8 = 0x01;
+                        let _o: u8 = 0x17;
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a == 0x01 {
-                            self.set_a(self.mem[sym::KidY]);
-                            let _o: u8 = 0x14;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
                             self.flags.c = self.reg.a >= _o;
                             self.flags.z = self.reg.a == _o;
                             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                            if self.reg.a < 0x14 {
-                                self.set_a(0xff);
-                                self.mem[sym::KidY] = self.reg.a;
-                                let _v = self.mem[sym::NextLevel].wrapping_add(1);
-                                self.mem[sym::NextLevel] = _v;
-                                self.set_nz(_v);
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
                             }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
                         }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
                     }
-                } else {
                     self.set_a(self.mem[sym::KidScrn]);
-                    let _o: u8 = 0x18;
+                    let _o: u8 = 0x01;
                     self.flags.c = self.reg.a >= _o;
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0x18 {
-                        self.GOATTRACT();
-                        return;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
                     }
-                }
-                'b40: {
                     self.set_a(self.mem[sym::level]);
                     let _o: u8 = 0x0e;
                     self.flags.c = self.reg.a >= _o;
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a < 0x0e {
+                    if self.reg.a >= 0x0e {
+                    } else {
                         let _o: u8 = 0x0d;
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a >= 0x0d {
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
                             self.set_a(self.mem[sym::exitopen]);
                             if self.reg.a != 0x00 {
-                                break 'b40;
+                            } else {
+                                self.keeptime();
                             }
                         }
-                        self.keeptime();
                     }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
                 }
-                self.showtime();
-                self.set_a(self.mem[sym::level]);
-                let _o: u8 = 0x0d;
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
                 self.flags.c = self.reg.a >= _o;
                 self.flags.z = self.reg.a == _o;
                 self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if self.reg.a < 0x0d {
-                    self.set_a(self.mem[sym::MinLeft]);
-                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
-                    if self.reg.a == 0x00 {
-                        self.YouLose();
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
                         return;
                     }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
                 }
+                self.GOATTRACT();
                 return;
             }
+            let _o: u8 = 0x06;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x06 {
+                self.set_a(0x03);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x08;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x08 {
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x09;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x09 {
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x0c;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x0c {
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            self.RESTART();
+            return;
         }
         self.set_a(self.mem[sym::level]);
         self.mem[sym::NextLevel] = self.reg.a;
@@ -492,20 +1846,156 @@ impl Cpu {
         self.flags.c = self.reg.a >= _o;
         self.flags.z = self.reg.a == _o;
         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-        if self.reg.a < 0x0f {
-            let _o: u8 = 0x01;
+        if self.reg.a >= 0x0f {
+            self.set_a(self.mem[sym::level]);
+            self.mem[sym::NextLevel] = self.reg.a;
+            self.RESTART();
+            return;
+        }
+        let _o: u8 = 0x01;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a >= 0x01 {
+            self.set_x(0xad);
+            let _o: u8 = 0x03;
             self.flags.c = self.reg.a >= _o;
             self.flags.z = self.reg.a == _o;
             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-            if self.reg.a >= 0x01 {
-                self.set_x(0xad);
-                let _o: u8 = 0x03;
-                self.flags.c = self.reg.a >= _o;
-                self.flags.z = self.reg.a == _o;
-                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if self.reg.a < 0x03 {
-                    self.set_x(0xa9);
+            if self.reg.a >= 0x03 {
+            } else {
+                self.set_x(0xa9);
+            }
+            let _o: u8 = self.mem[sym::BBundID];
+            self.flags.c = self.reg.x >= _o;
+            self.flags.z = self.reg.x == _o;
+            self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.x == self.mem[sym::BBundID] {
+            } else {
+                self.mem[sym::BBundID] = self.reg.x;
+                self.flipdisk();
+            }
+            self.set_a(self.mem[sym::NextLevel]);
+            self.mem[sym::level] = self.reg.a;
+            let _o: u8 = 0x02;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x02 {
+                self.set_a(0x01);
+                self.stack.push(self.reg.a);
+                loop {
+                    self.cutprincess();
+                    self.setrecheck0();
+                    self.recheckyel();
+                    if self.flags.z {
+                        break;
+                    }
                 }
+                let _v = self.stack.pop().expect("pla on empty stack");
+                self.set_a(_v);
+                self.playcut();
+                self.RESTART();
+                return;
+            }
+            let _o: u8 = 0x04;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x04 {
+                self.set_a(0x02);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x03);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
                 self.addsfx();
                 self.chgmeters();
                 self.cutcheck();
@@ -523,89 +2013,1278 @@ impl Cpu {
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a == 0x0c {
-                            self.set_a(self.mem[sym::KidScrn]);
-                            let _o: u8 = 0x17;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
                             self.flags.c = self.reg.a >= _o;
                             self.flags.z = self.reg.a == _o;
                             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                            if self.reg.a == 0x17 {
-                                let _v = self.mem[sym::NextLevel].wrapping_add(1);
-                                self.mem[sym::NextLevel] = _v;
-                                self.set_nz(_v);
-                                self.mem[sym::skipmessage] = 0x01;
-                                self.LoadNext1();
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
                                 return;
                             }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
                         }
-                    } else {
                         self.set_a(self.mem[sym::KidScrn]);
-                        let _o: u8 = 0x01;
+                        let _o: u8 = 0x17;
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a == 0x01 {
-                            self.set_a(self.mem[sym::KidY]);
-                            let _o: u8 = 0x14;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
                             self.flags.c = self.reg.a >= _o;
                             self.flags.z = self.reg.a == _o;
                             self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                            if self.reg.a < 0x14 {
-                                self.set_a(0xff);
-                                self.mem[sym::KidY] = self.reg.a;
-                                let _v = self.mem[sym::NextLevel].wrapping_add(1);
-                                self.mem[sym::NextLevel] = _v;
-                                self.set_nz(_v);
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
                             }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
                         }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
                     }
-                } else {
                     self.set_a(self.mem[sym::KidScrn]);
-                    let _o: u8 = 0x18;
+                    let _o: u8 = 0x01;
                     self.flags.c = self.reg.a >= _o;
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a == 0x18 {
-                        self.GOATTRACT();
-                        return;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
                     }
-                }
-                'b38: {
                     self.set_a(self.mem[sym::level]);
                     let _o: u8 = 0x0e;
                     self.flags.c = self.reg.a >= _o;
                     self.flags.z = self.reg.a == _o;
                     self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                    if self.reg.a < 0x0e {
+                    if self.reg.a >= 0x0e {
+                    } else {
                         let _o: u8 = 0x0d;
                         self.flags.c = self.reg.a >= _o;
                         self.flags.z = self.reg.a == _o;
                         self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a >= 0x0d {
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
                             self.set_a(self.mem[sym::exitopen]);
                             if self.reg.a != 0x00 {
-                                break 'b38;
+                            } else {
+                                self.keeptime();
                             }
                         }
-                        self.keeptime();
                     }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
                 }
-                self.showtime();
-                self.set_a(self.mem[sym::level]);
-                let _o: u8 = 0x0d;
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
                 self.flags.c = self.reg.a >= _o;
                 self.flags.z = self.reg.a == _o;
                 self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if self.reg.a < 0x0d {
-                    self.set_a(self.mem[sym::MinLeft]);
-                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
-                    if self.reg.a == 0x00 {
-                        self.YouLose();
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
                         return;
                     }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
                 }
+                self.GOATTRACT();
                 return;
             }
+            let _o: u8 = 0x06;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x06 {
+                self.set_a(0x03);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x08;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x08 {
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x09;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x09 {
+                self.set_a(0x04);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            let _o: u8 = 0x0c;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a == 0x0c {
+                self.set_a(0x05);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.set_a(0x08);
+                if self.reg.a != 0x00 {
+                    self.stack.push(self.reg.a);
+                    loop {
+                        self.cutprincess();
+                        self.setrecheck0();
+                        self.recheckyel();
+                        if self.flags.z {
+                            break;
+                        }
+                    }
+                    let _v = self.stack.pop().expect("pla on empty stack");
+                    self.set_a(_v);
+                    self.playcut();
+                    self.RESTART();
+                    return;
+                }
+                self.animmobs();
+                self.animtrans();
+                self.bonesrise();
+                self.checkalert();
+                self.DoKid();
+                self.DoShad();
+                self.checkstrike();
+                self.checkstab();
+                self.addsfx();
+                self.chgmeters();
+                self.cutcheck();
+                self.PrepCut();
+                self.cutguard();
+                self.set_a(self.mem[sym::level]);
+                if self.reg.a != 0x00 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x06;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x06 {
+                        let _o: u8 = 0x0c;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x0c {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        self.set_a(self.mem[sym::KidScrn]);
+                        let _o: u8 = 0x17;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0x17 {
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0e;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0e {
+                            } else {
+                                let _o: u8 = 0x0d;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a < 0x0d {
+                                    self.keeptime();
+                                } else {
+                                    self.set_a(self.mem[sym::exitopen]);
+                                    if self.reg.a != 0x00 {
+                                    } else {
+                                        self.keeptime();
+                                    }
+                                }
+                            }
+                            self.showtime();
+                            self.set_a(self.mem[sym::level]);
+                            let _o: u8 = 0x0d;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a >= 0x0d {
+                                return;
+                            }
+                            self.set_a(self.mem[sym::MinLeft]);
+                            self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                            if self.reg.a != 0x00 {
+                                return;
+                            }
+                            self.YouLose();
+                            return;
+                        }
+                        let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                        self.mem[sym::NextLevel] = _v;
+                        self.set_nz(_v);
+                        self.mem[sym::skipmessage] = 0x01;
+                        self.LoadNext1();
+                        return;
+                    }
+                    self.set_a(self.mem[sym::KidScrn]);
+                    let _o: u8 = 0x01;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x01 {
+                    } else {
+                        self.set_a(self.mem[sym::KidY]);
+                        let _o: u8 = 0x14;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x14 {
+                        } else {
+                            self.set_a(0xff);
+                            self.mem[sym::KidY] = self.reg.a;
+                            let _v = self.mem[sym::NextLevel].wrapping_add(1);
+                            self.mem[sym::NextLevel] = _v;
+                            self.set_nz(_v);
+                        }
+                    }
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.set_a(self.mem[sym::KidScrn]);
+                let _o: u8 = 0x18;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0x18 {
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0e;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0e {
+                    } else {
+                        let _o: u8 = 0x0d;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a < 0x0d {
+                            self.keeptime();
+                        } else {
+                            self.set_a(self.mem[sym::exitopen]);
+                            if self.reg.a != 0x00 {
+                            } else {
+                                self.keeptime();
+                            }
+                        }
+                    }
+                    self.showtime();
+                    self.set_a(self.mem[sym::level]);
+                    let _o: u8 = 0x0d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a >= 0x0d {
+                        return;
+                    }
+                    self.set_a(self.mem[sym::MinLeft]);
+                    self.set_a(self.reg.a | self.mem[sym::SecLeft]);
+                    if self.reg.a != 0x00 {
+                        return;
+                    }
+                    self.YouLose();
+                    return;
+                }
+                self.GOATTRACT();
+                return;
+            }
+            self.RESTART();
+            return;
         }
         self.set_a(self.mem[sym::level]);
         self.mem[sym::NextLevel] = self.reg.a;
@@ -747,6 +3426,10 @@ impl Cpu {
 
     fn DoShad(&mut self) {
         self.set_a(self.mem[sym::ShadFace]);
+        let _o: u8 = 0x56;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == 0x56 {
             return;
         }
@@ -959,6 +3642,10 @@ impl Cpu {
         if self.reg.a == 0x00 {
             return;
         }
+        let _o: u8 = self.mem[sym::VisScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == self.mem[sym::VisScrn] {
             return;
         }
@@ -1015,6 +3702,10 @@ impl Cpu {
             self.deathsong();
         }
         self.set_a(self.mem[sym::CharLife]);
+        let _o: u8 = 0x04;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a >= 0x04 {
             self.set_a(self.mem[sym::level]);
             if self.reg.a == 0x00 {
@@ -1028,29 +3719,37 @@ impl Cpu {
             self.set_a(self.mem[sym::MinLeft]);
             self.set_a(self.reg.a | self.mem[sym::SecLeft]);
             if self.reg.a != 0x00 {
-                self.set_a(self.mem[sym::message]);
-                if self.reg.a == 0x02 {
-                    self.set_a(self.mem[sym::msgtimer]);
-                    if self.reg.a == 0x00 {
-                        self.mem[sym::message] = 0x02;
-                        self.set_a(0xff);
-                        self.mem[sym::msgtimer] = self.reg.a;
+                'b14: {
+                    self.set_a(self.mem[sym::message]);
+                    let _o: u8 = 0x02;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a == 0x02 {
+                        self.set_a(self.mem[sym::msgtimer]);
+                        if self.reg.a != 0x00 {
+                            break 'b14;
+                        }
                     }
-                    if self.reg.a == 0x01 {
-                        self.GOATTRACT();
-                        return;
-                    }
-                    self.set_a(self.mem[sym::BTN0]);
-                    self.set_a(self.reg.a | self.mem[sym::BTN1]);
-                    if (self.reg.a as i8) >= 0 {
-                        return;
-                    }
-                    self.RESTART();
+                    self.set_a(0x02);
+                    self.mem[sym::message] = self.reg.a;
+                    self.set_a(0xff);
+                    self.mem[sym::msgtimer] = self.reg.a;
+                }
+                let _o: u8 = 0x01;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a == 0x01 {
+                    self.GOATTRACT();
                     return;
                 }
-                self.set_a(0x02);
-                self.set_x(0xff);
-                self.cuesong();
+                self.set_a(self.mem[sym::BTN0]);
+                self.set_a(self.reg.a | self.mem[sym::BTN1]);
+                if (self.reg.a as i8) >= 0 {
+                    return;
+                }
+                self.RESTART();
                 return;
             }
             self.YouLose();
@@ -1106,6 +3805,19 @@ impl Cpu {
         self.mem[sym::CharLife] = 0x00;
         self.set_a(0xb9);
         self.mem[sym::CharPosn] = self.reg.a;
+        return;
+    }
+
+    fn GOATTRACT(&mut self) {
+        self.set_a(self.mem[sym::BBundID]);
+        if self.reg.a == 0xa9 {
+            self.attractmode();
+            return;
+        }
+        self.flipdisk();
+        self.set_a(0xa9);
+        self.mem[sym::BBundID] = self.reg.a;
+        self.attractmode();
         return;
     }
 
@@ -1221,219 +3933,6 @@ impl Cpu {
             self.closeexit();
             return;
         }
-    }
-
-    fn addsfx(&mut self) {
-        self.set_a(0xa7);  // blocked strike
-        if self.reg.a == self.mem[sym::KidPosn] {
-            self.set_a(0x11);
-            if self.reg.a != 0x00 {
-                self.addsound();
-                return;
-            }
-        }
-        if self.reg.a != self.mem[sym::ShadPosn] {
-            return;
-        }
-        self.set_a(0x12);
-        self.addsound();
-        return;
-    }
-
-    fn dispmsg(&mut self) {
-        self.set_a(self.mem[sym::msgtimer]);
-        if self.reg.a == 0x00 {
-            return;
-        }
-        let _v = self.mem[sym::msgtimer].wrapping_sub(1);
-        self.mem[sym::msgtimer] = _v;
-        self.set_nz(_v);
-        self.set_a(self.mem[sym::KidLife]);
-        if (self.reg.a as i8) < 0 {
-            self.set_a(self.mem[sym::msgtimer]);
-            if self.reg.a >= 0x12 {
-                return;
-            }
-            self.set_a(self.mem[sym::message]);
-            if self.reg.a != 0x01 {
-                if self.reg.a != 0x03 {
-                    return;
-                }
-                self.timeleftmsg();
-                return;
-            }
-            self.printlevel();
-            return;
-        }
-        self.set_a(self.mem[sym::msgtimer]);
-        if self.reg.a < 0x0f {
-            return;
-        }
-        if self.reg.a >= 0x5f {
-            self.continuemsg();
-            return;
-        }
-        self.set_a(self.reg.a & 0x07);
-        if self.reg.a >= 0x03 {
-            return;
-        }
-        if self.reg.a != 0x02 {
-            self.continuemsg();
-            return;
-        }
-        self.set_a(self.mem[sym::soundon]);
-        if self.reg.a == 0x00 {
-            self.gtone();
-        }
-        self.set_a(0x10);
-        self.addsound();
-        self.continuemsg();
-        return;
-    }
-
-    fn showtext(&mut self) {
-        self.vblank();
-        self.set_a(self.mem[sym::PAGE2off]);
-        self.set_a(self.mem[sym::TEXTon]);
-        return;
-    }
-
-    fn static_3f(&mut self) {
-        match self.reg.a {
-            0x00 | 0x0f | 0xe5 | 0x6d | 0xab | 0xa6 | 0xb9 | 0xb1 | 0xb2 => {
-                self.set_a(0x00);
-                return;
-            }
-            _ => {}
-        }
-        self.set_a(0x01);
-        return;
-    }
-
-    fn cold_3f(&mut self) {
-        match self.reg.a {
-            0xb9 | 0xb1 | 0xb2 => {
-                self.set_a(0x00);
-                return;
-            }
-            _ => {}
-        }
-        self.set_a(0x01);
-        return;
-    }
-
-    fn clearjoy(&mut self) {
-        self.LoadSelect();
-        self.set_a(0x00);
-        self.mem[sym::clrF] = self.reg.a;
-        self.mem[sym::clrB] = self.reg.a;
-        self.mem[sym::clrU] = self.reg.a;
-        self.mem[sym::clrD] = self.reg.a;
-        self.SaveSelect();
-        return;
-    }
-
-    fn misctimers(&mut self) {
-        self.set_a(self.mem[sym::mergetimer]);
-        if self.reg.a != 0x00 {
-            if !self.flags.n {
-                let _v = self.mem[sym::mergetimer].wrapping_sub(1);
-                self.mem[sym::mergetimer] = _v;
-                self.set_nz(_v);
-                if self.flags.z {
-                    let _v = self.mem[sym::mergetimer].wrapping_sub(1);
-                    self.mem[sym::mergetimer] = _v;
-                    self.set_nz(_v);
-                }
-            }
-        }
-        'b11: {
-            self.set_a(self.mem[sym::level]);
-            if self.reg.a == 0x08 {
-                self.set_a(self.mem[sym::CharScrn]);
-                if self.reg.a == 0x10 {
-                    self.set_a(self.mem[sym::exitopen]);
-                    if self.reg.a != 0x00 {
-                        let _o: u8 = 0x96;
-                        self.flags.c = self.reg.a >= _o;
-                        self.flags.z = self.reg.a == _o;
-                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
-                        if self.reg.a >= 0x96 {
-                            if !self.flags.z {
-                                break 'b11;
-                            } else {
-                                self.mouserescue();
-                            }
-                        }
-                        let _v = self.mem[sym::exitopen].wrapping_add(1);
-                        self.mem[sym::exitopen] = _v;
-                        self.set_nz(_v);
-                    }
-                }
-            }
-        }
-        return;
-    }
-
-    fn wtlessflash(&mut self) {
-        self.set_a(self.mem[sym::weightless]);
-        if self.reg.a == 0x00 {
-            return;
-        }
-        self.set_x(0x00);
-        self.flags.c = true;
-        let _r = (self.reg.a as u16) + (!0x01_u8) as u16 + (self.flags.c as u16);
-        self.flags.c = (_r >> 8) != 0;
-        self.set_a(_r as u8);
-        self.mem[sym::weightless] = self.reg.a;
-        if !self.flags.z {
-            self.set_x(0xff);
-            if self.reg.a < 0x0f {
-                self.set_a(self.mem[sym::vibes]);
-                self.set_a(self.reg.a ^ 0xff);
-                self.set_x(self.reg.a);
-            }
-        }
-        self.mem[sym::vibes] = self.reg.x;
-        return;
-    }
-
-    fn yellowcheck(&mut self) {
-        if self.reg.a != 0x02 {
-            return;
-        }
-        self.showtext();
-        self.set_x(0x0a);
-        self.yellow();
-        return;
-    }
-
-    fn ResumeGame(&mut self) {
-        self.flipdisk();
-        self.set_a(0xad);
-        self.mem[sym::BBundID] = self.reg.a;
-        self.loadgame();
-        self.set_a(self.mem[sym::SavLevel]);
-        if (self.reg.a as i8) >= 0 {
-            self.mem[sym::origstrength] = self.mem[sym::SavStrength];
-            self.mem[sym::FrameCount + 1] = self.mem[sym::SavTimer + 1];
-            self.mem[sym::FrameCount] = self.mem[sym::SavTimer];
-            self.mem[sym::NextTimeMsg] = self.mem[sym::SavNextMsg];
-            self.mem[sym::timerequest] = 0x01;
-            self.mem[sym::yellowflag] = 0x80;
-            self.set_a(self.mem[sym::SavLevel]);
-            self.mem[sym::level] = self.reg.a;
-            self.mem[sym::NextLevel] = self.reg.a;
-            self.RESTART();
-            return;
-        }
-        self.flipdisk();
-        self.mem[sym::BBundID] = 0xa9;
-        self.set_a(0x01);
-        self.mem[sym::level] = self.reg.a;
-        self.mem[sym::NextLevel] = self.reg.a;
-        self.RESTART();
-        return;
     }
 
     fn songcues(&mut self) {
@@ -1953,22 +4452,273 @@ impl Cpu {
         return;
     }
 
+    fn addsfx(&mut self) {
+        self.set_a(0xa7);  // blocked strike
+        if self.reg.a == self.mem[sym::KidPosn] {
+            self.set_a(0x11);
+            if self.reg.a != 0x00 {
+                self.addsound();
+                return;
+            }
+        }
+        let _o: u8 = self.mem[sym::ShadPosn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != self.mem[sym::ShadPosn] {
+            return;
+        }
+        self.set_a(0x12);
+        self.addsound();
+        return;
+    }
+
+    fn dispmsg(&mut self) {
+        self.set_a(self.mem[sym::msgtimer]);
+        if self.reg.a == 0x00 {
+            return;
+        }
+        let _v = self.mem[sym::msgtimer].wrapping_sub(1);
+        self.mem[sym::msgtimer] = _v;
+        self.set_nz(_v);
+        self.set_a(self.mem[sym::KidLife]);
+        if (self.reg.a as i8) < 0 {
+            self.set_a(self.mem[sym::msgtimer]);
+            if self.reg.a >= 0x12 {
+                return;
+            }
+            self.set_a(self.mem[sym::message]);
+            if self.reg.a != 0x01 {
+                if self.reg.a != 0x03 {
+                    return;
+                }
+                self.timeleftmsg();
+                return;
+            }
+            self.printlevel();
+            return;
+        }
+        self.set_a(self.mem[sym::msgtimer]);
+        if self.reg.a < 0x0f {
+            return;
+        }
+        if self.reg.a >= 0x5f {
+            self.continuemsg();
+            return;
+        }
+        self.set_a(self.reg.a & 0x07);
+        if self.reg.a >= 0x03 {
+            return;
+        }
+        if self.reg.a != 0x02 {
+            self.continuemsg();
+            return;
+        }
+        self.set_a(self.mem[sym::soundon]);
+        if self.reg.a == 0x00 {
+            self.gtone();
+        }
+        self.set_a(0x10);
+        self.addsound();
+        self.continuemsg();
+        return;
+    }
+
     fn flipdisk(&mut self) {
         self.set_a(0x01);
         self.mem[sym::purpleflag] = self.reg.a;
         return;
     }
 
-    fn GOATTRACT(&mut self) {
-        self.set_a(self.mem[sym::BBundID]);
-        if self.reg.a == 0xa9 {
-            self.attractmode();
+    fn showtext(&mut self) {
+        self.vblank();
+        self.set_a(self.mem[sym::PAGE2off]);
+        self.set_a(self.mem[sym::TEXTon]);
+        return;
+    }
+
+    fn static_3f(&mut self) {
+        let _o: u8 = 0x00;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0x00 {
+            let _o: u8 = 0x0f;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0x0f {
+                let _o: u8 = 0xe5;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0xe5 {
+                    let _o: u8 = 0x6d;
+                    self.flags.c = self.reg.a >= _o;
+                    self.flags.z = self.reg.a == _o;
+                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if self.reg.a != 0x6d {
+                        let _o: u8 = 0xab;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a != 0xab {
+                            let _o: u8 = 0xa6;
+                            self.flags.c = self.reg.a >= _o;
+                            self.flags.z = self.reg.a == _o;
+                            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                            if self.reg.a != 0xa6 {
+                                let _o: u8 = 0xb9;
+                                self.flags.c = self.reg.a >= _o;
+                                self.flags.z = self.reg.a == _o;
+                                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                if self.reg.a != 0xb9 {
+                                    let _o: u8 = 0xb1;
+                                    self.flags.c = self.reg.a >= _o;
+                                    self.flags.z = self.reg.a == _o;
+                                    self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                    if self.reg.a != 0xb1 {
+                                        let _o: u8 = 0xb2;
+                                        self.flags.c = self.reg.a >= _o;
+                                        self.flags.z = self.reg.a == _o;
+                                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                                        if self.reg.a != 0xb2 {
+                                            self.set_a(0x01);
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        self.set_a(0x00);
+        return;
+    }
+
+    fn cold_3f(&mut self) {
+        let _o: u8 = 0xb9;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if self.reg.a != 0xb9 {
+            let _o: u8 = 0xb1;
+            self.flags.c = self.reg.a >= _o;
+            self.flags.z = self.reg.a == _o;
+            self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if self.reg.a != 0xb1 {
+                let _o: u8 = 0xb2;
+                self.flags.c = self.reg.a >= _o;
+                self.flags.z = self.reg.a == _o;
+                self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if self.reg.a != 0xb2 {
+                    self.set_a(0x01);
+                    return;
+                }
+            }
+        }
+        self.set_a(0x00);
+        return;
+    }
+
+    fn clearjoy(&mut self) {
+        self.LoadSelect();
+        self.set_a(0x00);
+        self.mem[sym::clrF] = self.reg.a;
+        self.mem[sym::clrB] = self.reg.a;
+        self.mem[sym::clrU] = self.reg.a;
+        self.mem[sym::clrD] = self.reg.a;
+        self.SaveSelect();
+        return;
+    }
+
+    fn misctimers(&mut self) {
+        self.set_a(self.mem[sym::mergetimer]);
+        if self.reg.a != 0x00 {
+            if !self.flags.n {
+                let _v = self.mem[sym::mergetimer].wrapping_sub(1);
+                self.mem[sym::mergetimer] = _v;
+                self.set_nz(_v);
+                if self.flags.z {
+                    let _v = self.mem[sym::mergetimer].wrapping_sub(1);
+                    self.mem[sym::mergetimer] = _v;
+                    self.set_nz(_v);
+                }
+            }
+        }
+        'b11: {
+            self.set_a(self.mem[sym::level]);
+            if self.reg.a == 0x08 {
+                self.set_a(self.mem[sym::CharScrn]);
+                if self.reg.a == 0x10 {
+                    self.set_a(self.mem[sym::exitopen]);
+                    if self.reg.a != 0x00 {
+                        let _o: u8 = 0x96;
+                        self.flags.c = self.reg.a >= _o;
+                        self.flags.z = self.reg.a == _o;
+                        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if self.reg.a >= 0x96 {
+                            if !self.flags.z {
+                                break 'b11;
+                            } else {
+                                self.mouserescue();
+                            }
+                        }
+                        let _v = self.mem[sym::exitopen].wrapping_add(1);
+                        self.mem[sym::exitopen] = _v;
+                        self.set_nz(_v);
+                    }
+                }
+            }
+        }
+        return;
+    }
+
+    fn wtlessflash(&mut self) {
+        self.set_a(self.mem[sym::weightless]);
+        if self.reg.a == 0x00 {
             return;
         }
-        self.flipdisk();
-        self.set_a(0xa9);
-        self.mem[sym::BBundID] = self.reg.a;
-        self.attractmode();
+        self.set_x(0x00);
+        self.flags.c = true;
+        let _r = (self.reg.a as u16) + (!0x01_u8) as u16 + (self.flags.c as u16);
+        self.flags.c = (_r >> 8) != 0;
+        self.set_a(_r as u8);
+        self.mem[sym::weightless] = self.reg.a;
+        if !self.flags.z {
+            self.set_x(0xff);
+            if self.reg.a < 0x0f {
+                self.set_a(self.mem[sym::vibes]);
+                self.set_a(self.reg.a ^ 0xff);
+                self.set_x(self.reg.a);
+            }
+        }
+        self.mem[sym::vibes] = self.reg.x;
+        return;
+    }
+
+    fn yellowcheck(&mut self) {
+        if self.reg.a != 0x02 {
+            return;
+        }
+        self.showtext();
+        self.set_x(0x0a);
+        self.yellow();
+        return;
+    }
+
+    fn develpatch(&mut self) {
+        self.set_a(self.mem[sym::redrawflg]);
+        if self.reg.a == 0x00 {
+            return;
+        }
+        let _v = self.mem[sym::redrawflg].wrapping_sub(1);
+        self.mem[sym::redrawflg] = _v;
+        self.set_nz(_v);
+        self.markmeters();
+        self.sure();
         return;
     }
 
@@ -1979,10 +4729,18 @@ impl Cpu {
 
     fn _3ashadowman(&mut self) {
         self.set_a(self.mem[sym::ShadFace]);
+        let _o: u8 = 0x56;
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a == 0x56 {
             return;
         }
         self.set_a(self.mem[sym::ShadScrn]);
+        let _o: u8 = self.mem[sym::VisScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != self.mem[sym::VisScrn] {
             return;
         }
@@ -2002,6 +4760,10 @@ impl Cpu {
         if self.reg.a == 0x00 {
             return;
         }
+        let _o: u8 = self.mem[sym::VisScrn];
+        self.flags.c = self.reg.a >= _o;
+        self.flags.z = self.reg.a == _o;
+        self.flags.n = (self.reg.a.wrapping_sub(_o) >> 7) != 0;
         if self.reg.a != self.mem[sym::VisScrn] {
             return;
         }
@@ -2013,19 +4775,6 @@ impl Cpu {
         }
         self.setupcomix();
         self.setupsword();
-        return;
-    }
-
-    fn develpatch(&mut self) {
-        self.set_a(self.mem[sym::redrawflg]);
-        if self.reg.a == 0x00 {
-            return;
-        }
-        let _v = self.mem[sym::redrawflg].wrapping_sub(1);
-        self.mem[sym::redrawflg] = _v;
-        self.set_nz(_v);
-        self.markmeters();
-        self.sure();
         return;
     }
 }

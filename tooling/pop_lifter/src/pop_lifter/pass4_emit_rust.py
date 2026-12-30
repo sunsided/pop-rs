@@ -681,6 +681,16 @@ def _emit_raw(item, syms: SymTable | None = None) -> list[str] | None:
             "self.set_a(_r as u8);",
         ]
 
+    if isinstance(item, SbcImm) and item.decimal:
+        # Decimal mode: borrow 6 out of a digit that went below zero.
+        imm = _imm_u8(item.imm)
+        return [
+            f"let _low = (self.reg.a & 0x0f) as i16 - ({imm} & 0x0f) as i16 - (!self.flags.c) as i16;",
+            f"let _r = self.reg.a as i16 - {imm} as i16 - (!self.flags.c) as i16;",
+            "self.flags.c = _r >= 0;",
+            "self.set_a((_r - if _low < 0 { 6 } else { 0 } - if _r < 0 { 0x60 } else { 0 }) as u8);",
+        ]
+
     if isinstance(item, (SbcImm, SbcAbs, SbcIndexed, SbcIndirect)):
         # 6502 SBC uses the A + ~operand + C identity so the borrow
         # convention (C=1 means "no borrow") falls out naturally.
@@ -1415,6 +1425,9 @@ def _render_cargo_toml() -> str:
         "",
         "[lib]",
         'path = "src/lib.rs"',
+        "",
+        "# Empty on purpose: generated code opts out of the workspace lints.",
+        "[lints]",
     ]) + "\n"
 
 

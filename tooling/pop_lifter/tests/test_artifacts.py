@@ -616,6 +616,7 @@ def _regen_raw_lift(source_dir: Path) -> dict[str, str]:
     """Reproduce what `pop-lifter lift-all` writes — one IR1 dump and
     one IR2 dump per code file, keyed by output filename (e.g.
     `AUTO.ir1` / `AUTO.ir2`)."""
+    from pop_lifter.cli import _flag_demand
     from pop_lifter.pass2_struct import structure_module
 
     files = sorted(source_dir.glob("*.S"))
@@ -624,6 +625,7 @@ def _regen_raw_lift(source_dir: Path) -> dict[str, str]:
     others = [p for p in files if p not in base]
     ast = parse_files([*base, *others], search_paths=[source_dir])
     symbols = ast.symbols()
+    demand = _flag_demand(ast, symbols)
 
     out: dict[str, str] = {}
     for src_path in files:
@@ -644,7 +646,9 @@ def _regen_raw_lift(source_dir: Path) -> dict[str, str]:
         # Mirror the CLI's pass-2 follow-up so `.ir2` artifacts stay
         # in sync with the same structurer pipeline reviewers actually
         # invoke.
-        out[f"{stem}.ir2"] = ir1_mod.format_module(structure_module(report.module))
+        out[f"{stem}.ir2"] = ir1_mod.format_module(
+            structure_module(report.module, demand[report.module.name])
+        )
     return out
 
 

@@ -189,6 +189,7 @@ fn POTIONEFFECT {
 :notswd:
   if x != #0x01 goto :2  ; MISC.S:281
   a = *KidStrength@0x00ce        ; MISC.S:283
+  cmp a, *MaxKidStr@0x00d0    ; MISC.S:284
   if a == *MaxKidStr@0x00d0 goto ]rts  ; MISC.S:285
   a = #0x99                  ; MISC.S:287
   *lightcolor@0x0089 = a            ; MISC.S:288
@@ -229,6 +230,7 @@ fn POTIONEFFECT {
   *redrawflg@0x0097 = a            ; MISC.S:332
   tail_call inverty                ; MISC.S:333
 :5:
+  cmp x, #0x05              ; MISC.S:337
   if x != #0x05 goto :6  ; MISC.S:338
   a = #Splat                  ; MISC.S:339
   call addsound                  ; MISC.S:340
@@ -377,6 +379,7 @@ fn REFLECTION {
   a = *createshad@0x00e5        ; MISC.S:490
   if a == #0xff goto CreateShad  ; MISC.S:492
   call getunderft                  ; MISC.S:494
+  cmp a, #mirror              ; MISC.S:495
   if a != #mirror goto ]rts  ; MISC.S:496
   call getreflect                  ; MISC.S:498
   a = *dmirr@0x00b1        ; MISC.S:500
@@ -385,6 +388,7 @@ fn REFLECTION {
   x = *CharBlockY@0x0045        ; MISC.S:509
   x += 1                         ; MISC.S:510
   a = *(BlockTop@0x1274 + x)   ; MISC.S:511
+  cmp a, *FCharY@0x0073    ; MISC.S:512
   if a >= *FCharY@0x0073 goto ]rts  ; MISC.S:513
   *FCharCU@0x0076 = a            ; MISC.S:514
   a = *CharBlockX@0x0044        ; MISC.S:516
@@ -398,17 +402,66 @@ fn REFLECTION {
   return                           ; MISC.S:473
 }
 
+fn getreflect {
+  a = *CharBlockX@0x0044        ; MISC.S:529
+  call getblockej                  ; MISC.S:530
+  c = 0                            ; MISC.S:531
+  a = a + #angle+3 + c              ; MISC.S:532
+  *mirrx@0x00b0 = a            ; MISC.S:533
+  call getdist                  ; MISC.S:535
+  x = *CharFace@0x0043        ; MISC.S:537
+  if x <0 goto :left  ; MISC.S:538
+  a = a ^ #0xff              ; MISC.S:540
+  c = 0                            ; MISC.S:541
+  a = a + #0x0e + c              ; MISC.S:542
+:left:
+  c = 1                            ; MISC.S:544
+  a = a - #0x02 - (1 - c)        ; MISC.S:545
+  *dmirr@0x00b1 = a            ; MISC.S:546
+  a = *mirrx@0x00b0        ; MISC.S:548
+  a = a << 1                       ; MISC.S:549
+  c = 1                            ; MISC.S:550
+  a = a - *CharX@0x0041 - (1 - c) ; MISC.S:551
+  *CharX@0x0041 = a            ; MISC.S:552
+  a = *CharFace@0x0043        ; MISC.S:554
+  a = a ^ #0xff              ; MISC.S:555
+  *CharFace@0x0043 = a            ; MISC.S:556
+]rts:
+  return                           ; MISC.S:558
+}
+
+fn CreateShad {
+  call getreflect                  ; MISC.S:564
+  a = #0x00                  ; MISC.S:566
+  *createshad@0x00e5 = a            ; MISC.S:567
+  a = #0x01                  ; MISC.S:569
+  *CharID@0x004d = a            ; MISC.S:570
+  a = #MirrorCrack                  ; MISC.S:572
+  call addsound                  ; MISC.S:573
+  call SaveShad                  ; MISC.S:575
+  a = *MaxKidStr@0x00d0        ; MISC.S:577
+  *MaxOppStr@0x00dc = a            ; MISC.S:578
+  *OppStrength@0x00cc = a            ; MISC.S:579
+  a = #0x01                  ; MISC.S:580
+  *KidStrength@0x00ce = a            ; MISC.S:581
+  tail_call markmeters                ; MISC.S:582
+}
+
 fn BONESRISE {
   a = *level@0x03f4        ; MISC.S:596
+  cmp a, #0x03              ; MISC.S:597
   if a != #0x03 goto ]rts  ; MISC.S:598
   a = *ShadFace@0x0063        ; MISC.S:600
+  cmp a, #0x56              ; MISC.S:601
   if a != #0x56 goto ]rts  ; MISC.S:602
   a = *VisScrn@0x00cb        ; MISC.S:603
+  cmp a, #skelscrn              ; MISC.S:604
   if a != #skelscrn goto ]rts  ; MISC.S:605
   a = *exitopen@0x0086        ; MISC.S:606
   if a == #0x00 goto ]rts  ; MISC.S:607
   a = *KidBlockX@0x0054        ; MISC.S:608
   if a == #skeltrig goto :trig  ; MISC.S:610
+  cmp a, #skeltrig+1              ; MISC.S:611
   if a != #skeltrig+1 goto ]rts  ; MISC.S:612
 :trig:
   a = *VisScrn@0x00cb        ; MISC.S:616
@@ -427,6 +480,7 @@ fn BONESRISE {
   call markred                  ; MISC.S:629
   call markwipe                  ; MISC.S:630
   a = pop                          ; MISC.S:631
+  cmp a, #bones              ; MISC.S:632
   if a != #bones goto ]rts  ; MISC.S:633
   a = *VisScrn@0x00cb        ; MISC.S:637
   *CharScrn@0x004b = a            ; MISC.S:638
@@ -479,51 +533,6 @@ DECSTR:
   return                           ; MISC.S:712
 ]rts:
   return                           ; MISC.S:558
-}
-
-fn getreflect {
-  a = *CharBlockX@0x0044        ; MISC.S:529
-  call getblockej                  ; MISC.S:530
-  c = 0                            ; MISC.S:531
-  a = a + #angle+3 + c              ; MISC.S:532
-  *mirrx@0x00b0 = a            ; MISC.S:533
-  call getdist                  ; MISC.S:535
-  x = *CharFace@0x0043        ; MISC.S:537
-  if x <0 goto :left  ; MISC.S:538
-  a = a ^ #0xff              ; MISC.S:540
-  c = 0                            ; MISC.S:541
-  a = a + #0x0e + c              ; MISC.S:542
-:left:
-  c = 1                            ; MISC.S:544
-  a = a - #0x02 - (1 - c)        ; MISC.S:545
-  *dmirr@0x00b1 = a            ; MISC.S:546
-  a = *mirrx@0x00b0        ; MISC.S:548
-  a = a << 1                       ; MISC.S:549
-  c = 1                            ; MISC.S:550
-  a = a - *CharX@0x0041 - (1 - c) ; MISC.S:551
-  *CharX@0x0041 = a            ; MISC.S:552
-  a = *CharFace@0x0043        ; MISC.S:554
-  a = a ^ #0xff              ; MISC.S:555
-  *CharFace@0x0043 = a            ; MISC.S:556
-]rts:
-  return                           ; MISC.S:558
-}
-
-fn CreateShad {
-  call getreflect                  ; MISC.S:564
-  a = #0x00                  ; MISC.S:566
-  *createshad@0x00e5 = a            ; MISC.S:567
-  a = #0x01                  ; MISC.S:569
-  *CharID@0x004d = a            ; MISC.S:570
-  a = #MirrorCrack                  ; MISC.S:572
-  call addsound                  ; MISC.S:573
-  call SaveShad                  ; MISC.S:575
-  a = *MaxKidStr@0x00d0        ; MISC.S:577
-  *MaxOppStr@0x00dc = a            ; MISC.S:578
-  *OppStrength@0x00cc = a            ; MISC.S:579
-  a = #0x01                  ; MISC.S:580
-  *KidStrength@0x00ce = a            ; MISC.S:581
-  tail_call markmeters                ; MISC.S:582
 }
 
 fn DECSTR {
@@ -708,7 +717,7 @@ fn CHECKALERT {
 :safe:
   a = #0x00                  ; MISC.S:966
   *EnemyAlert@0x00d1 = a            ; MISC.S:967
-]rts:
+]rts_2:
   return                           ; MISC.S:968
 :rdblock:
   call getblockxp                  ; MISC.S:974

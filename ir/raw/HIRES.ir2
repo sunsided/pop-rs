@@ -296,6 +296,7 @@ fn CROP {
 }
 
 fn shiftoffset {
+  cmp x, #0x06              ; HIRES.S:518
   if x >= #0x06 goto :left  ; HIRES.S:519
   x += 1                         ; HIRES.S:521
   return                           ; HIRES.S:522

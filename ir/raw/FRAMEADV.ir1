@@ -744,7 +744,7 @@ fn drawb {
   if eq goto :stripe       ; FRAMEADV.S:1010
   cmp a, #panelb0              ; FRAMEADV.S:1011
   if eq goto :panel       ; FRAMEADV.S:1012
-  call :cont1                  ; FRAMEADV.S:1016
+  call drawb:cont1                  ; FRAMEADV.S:1016
 :stripe:
   a = *BGset1@0x0303        ; FRAMEADV.S:1026
   cmp a, #0x01              ; FRAMEADV.S:1027
@@ -1167,6 +1167,19 @@ fn getpiecea {
   return                           ; FRAMEADV.S:1423
 }
 
+fn getloosey {
+  y = a                            ; FRAMEADV.S:1441
+  if pl goto ]rts       ; FRAMEADV.S:1442
+  a = a & #0x7f              ; FRAMEADV.S:1443
+  cmp a, #Ffalling+1              ; FRAMEADV.S:1444
+  if cc goto :ok       ; FRAMEADV.S:1445
+  a = #0x01                  ; FRAMEADV.S:1446
+:ok:
+  y = a                            ; FRAMEADV.S:1447
+]rts:
+  return                           ; FRAMEADV.S:1448
+}
+
 fn drawspikea {
   x = *state@0x00f0        ; FRAMEADV.S:1454
   if pl goto :1       ; FRAMEADV.S:1455
@@ -1207,6 +1220,30 @@ fn drawspikeb {
   tail_call add                ; FRAMEADV.S:1488
 ]rts:
   return                           ; FRAMEADV.S:1448
+}
+
+fn drawtorchb {
+  a = *blockxco@0x00f3        ; FRAMEADV.S:1499
+  if eq goto ]rts       ; FRAMEADV.S:1500
+  *XCO@0x0001 = a            ; FRAMEADV.S:1501
+  a = *Ay@0x00ee        ; FRAMEADV.S:1502
+  *YCO@0x0002 = a            ; FRAMEADV.S:1503
+  x = *spreced@0x002a        ; FRAMEADV.S:1504
+  call setupflame                  ; FRAMEADV.S:1505
+  tail_call addback                ; FRAMEADV.S:1506
+]rts:
+  return                           ; FRAMEADV.S:1507
+}
+
+fn drawflaska {
+  a = *blockxco@0x00f3        ; FRAMEADV.S:1518
+  *XCO@0x0001 = a            ; FRAMEADV.S:1519
+  a = *Ay@0x00ee        ; FRAMEADV.S:1520
+  *YCO@0x0002 = a            ; FRAMEADV.S:1521
+  x = *state@0x00f0        ; FRAMEADV.S:1522
+  call setupflask                  ; FRAMEADV.S:1523
+  a = #UseLay                  ; FRAMEADV.S:1524
+  tail_call addmidezo                ; FRAMEADV.S:1525
 }
 
 fn drawsworda {
@@ -1658,6 +1695,75 @@ getobjid1:
   return                           ; FRAMEADV.S:2098
 }
 
+fn getobjid1 {
+  a = *(BlueSpec@0x0026)[y]   ; FRAMEADV.S:2053
+  *state@0x00f0 = a            ; FRAMEADV.S:2054
+  a = *(BlueType@0x0024)[y]   ; FRAMEADV.S:2056
+  a = a & #idmask              ; FRAMEADV.S:2057
+  cmp a, #pressplate              ; FRAMEADV.S:2059
+  if eq goto :plate       ; FRAMEADV.S:2060
+  cmp a, #upressplate              ; FRAMEADV.S:2062
+  if eq goto :upp       ; FRAMEADV.S:2063
+  return                           ; FRAMEADV.S:2065
+:plate:
+  a = *state@0x00f0        ; FRAMEADV.S:2069
+  x = a                            ; FRAMEADV.S:2070
+  a = *(LINKMAP@0xbda0 + x)   ; FRAMEADV.S:2071
+  a = a & #0x1f              ; FRAMEADV.S:2073
+  cmp a, #0x02              ; FRAMEADV.S:2074
+  if cc goto :up       ; FRAMEADV.S:2075
+  a = #dpressplate                  ; FRAMEADV.S:2077
+  return                           ; FRAMEADV.S:2078
+:up:
+  a = #pressplate                  ; FRAMEADV.S:2080
+  return                           ; FRAMEADV.S:2081
+:upp:
+  a = *state@0x00f0        ; FRAMEADV.S:2085
+  x = a                            ; FRAMEADV.S:2086
+  a = *(LINKMAP@0xbda0 + x)   ; FRAMEADV.S:2087
+  a = a & #0x1f              ; FRAMEADV.S:2088
+  cmp a, #0x02              ; FRAMEADV.S:2089
+  if cc goto :up1       ; FRAMEADV.S:2090
+  a = #0x00                  ; FRAMEADV.S:2092
+  *state@0x00f0 = a            ; FRAMEADV.S:2093
+  a = #floor                  ; FRAMEADV.S:2094
+  return                           ; FRAMEADV.S:2095
+:up1:
+  a = #upressplate                  ; FRAMEADV.S:2097
+  return                           ; FRAMEADV.S:2098
+}
+
+fn GOnull {
+  a = #space                  ; FRAMEADV.S:2108
+  return                           ; FRAMEADV.S:2109
+sortlist:
+:newpass:
+  a = #0x00                  ; FRAMEADV.S:2138
+  *switches@0x00f4 = a            ; FRAMEADV.S:2139
+  x = *sortX@0x03c0        ; FRAMEADV.S:2141
+:loop:
+  cmp x, #0x01              ; FRAMEADV.S:2143
+  if eq goto :attop       ; FRAMEADV.S:2144
+  *xsave@0x00e8 = x            ; FRAMEADV.S:2146
+  call compare                  ; FRAMEADV.S:2148
+  x = *xsave@0x00e8        ; FRAMEADV.S:2150
+  if cc goto :ok       ; FRAMEADV.S:2152
+  a = *(sortX@0x03c0 + x)   ; FRAMEADV.S:2154
+  push a                           ; FRAMEADV.S:2155
+  a = *(sortX-1@0x03bf + x)   ; FRAMEADV.S:2156
+  *(sortX@0x03c0 + x) = a   ; FRAMEADV.S:2157
+  a = pop                          ; FRAMEADV.S:2158
+  *(sortX-1@0x03bf + x) = a   ; FRAMEADV.S:2159
+:ok:
+  x -= 1                         ; FRAMEADV.S:2161
+  if ne goto :loop       ; FRAMEADV.S:2162
+:attop:
+  a = *switches@0x00f4        ; FRAMEADV.S:2167
+  if ne goto :newpass       ; FRAMEADV.S:2168
+:rts:
+  return                           ; FRAMEADV.S:2172
+}
+
 fn sortlist  (aka :newpass) {
   a = #0x00                  ; FRAMEADV.S:2138
   *switches@0x00f4 = a            ; FRAMEADV.S:2139
@@ -1683,11 +1789,6 @@ fn sortlist  (aka :newpass) {
   if ne goto :newpass       ; FRAMEADV.S:2168
 :rts:
   return                           ; FRAMEADV.S:2172
-:newpass:
-  a = #0x00                  ; FRAMEADV.S:2138
-  *switches@0x00f4 = a            ; FRAMEADV.S:2139
-  x = *sortX@0x03c0        ; FRAMEADV.S:2141
-  goto :loop                ; FRAMEADV.S:2143
 }
 
 fn compare {
@@ -1820,98 +1921,7 @@ fn mbsub {
   usr $a9,3,$490,*-org            ; build-time RW18 disk write (no bytes emitted) — FRAMEADV.S:2266
 }
 
-fn getobjid1 {
-  a = *(BlueSpec@0x0026)[y]   ; FRAMEADV.S:2053
-  *state@0x00f0 = a            ; FRAMEADV.S:2054
-  a = *(BlueType@0x0024)[y]   ; FRAMEADV.S:2056
-  a = a & #idmask              ; FRAMEADV.S:2057
-  cmp a, #pressplate              ; FRAMEADV.S:2059
-  if eq goto :plate       ; FRAMEADV.S:2060
-  cmp a, #upressplate              ; FRAMEADV.S:2062
-  if eq goto :upp       ; FRAMEADV.S:2063
-  return                           ; FRAMEADV.S:2065
-:plate:
-  a = *state@0x00f0        ; FRAMEADV.S:2069
-  x = a                            ; FRAMEADV.S:2070
-  a = *(LINKMAP@0xbda0 + x)   ; FRAMEADV.S:2071
-  a = a & #0x1f              ; FRAMEADV.S:2073
-  cmp a, #0x02              ; FRAMEADV.S:2074
-  if cc goto :up       ; FRAMEADV.S:2075
-  a = #dpressplate                  ; FRAMEADV.S:2077
-  return                           ; FRAMEADV.S:2078
-:up:
-  a = #pressplate                  ; FRAMEADV.S:2080
-  return                           ; FRAMEADV.S:2081
-:upp:
-  a = *state@0x00f0        ; FRAMEADV.S:2085
-  x = a                            ; FRAMEADV.S:2086
-  a = *(LINKMAP@0xbda0 + x)   ; FRAMEADV.S:2087
-  a = a & #0x1f              ; FRAMEADV.S:2088
-  cmp a, #0x02              ; FRAMEADV.S:2089
-  if cc goto :up1       ; FRAMEADV.S:2090
-  a = #0x00                  ; FRAMEADV.S:2092
-  *state@0x00f0 = a            ; FRAMEADV.S:2093
-  a = #floor                  ; FRAMEADV.S:2094
-  return                           ; FRAMEADV.S:2095
-:up1:
-  a = #upressplate                  ; FRAMEADV.S:2097
-  return                           ; FRAMEADV.S:2098
-}
-
-fn drawtorchb {
-  a = *blockxco@0x00f3        ; FRAMEADV.S:1499
-  if eq goto ]rts       ; FRAMEADV.S:1500
-  *XCO@0x0001 = a            ; FRAMEADV.S:1501
-  a = *Ay@0x00ee        ; FRAMEADV.S:1502
-  *YCO@0x0002 = a            ; FRAMEADV.S:1503
-  x = *spreced@0x002a        ; FRAMEADV.S:1504
-  call setupflame                  ; FRAMEADV.S:1505
-  tail_call addback                ; FRAMEADV.S:1506
-]rts:
-  return                           ; FRAMEADV.S:1507
-}
-
-fn :cont1 {
-  *IMAGE@0x0004 = a            ; FRAMEADV.S:1107
-  a = *blockxco@0x00f3        ; FRAMEADV.S:1108
-  *XCO@0x0001 = a            ; FRAMEADV.S:1109
-  a = *Dy@0x00ef        ; FRAMEADV.S:1110
-  *YCO@0x0002 = a            ; FRAMEADV.S:1111
-  call add                  ; FRAMEADV.S:1112
-  a = #0xff                  ; FRAMEADV.S:1113
-]rts:
-  return                           ; FRAMEADV.S:1114
-:block:
-  y = *state@0x00f0        ; FRAMEADV.S:1118
-  cmp y, #numblox              ; FRAMEADV.S:1119
-  if cc goto :1       ; FRAMEADV.S:1120
-  y = #0x00                  ; FRAMEADV.S:1121
-:1:
-  a = *(blockd@0x006f + y)   ; FRAMEADV.S:1122
-  if ne goto :cont1       ; FRAMEADV.S:1123
-drawa:
-  a = *PRECED@0x0029        ; FRAMEADV.S:1135
-  cmp a, #archtop1              ; FRAMEADV.S:1136
-  if eq goto :special       ; FRAMEADV.S:1137
-  cmp a, #panelwif              ; FRAMEADV.S:1138
-  if eq goto :needmask       ; FRAMEADV.S:1139
-  cmp a, #panelwof              ; FRAMEADV.S:1140
-  if eq goto :needmask       ; FRAMEADV.S:1141
-  cmp a, #pillartop              ; FRAMEADV.S:1142
-  if eq goto :needmask       ; FRAMEADV.S:1143
-  cmp a, #block              ; FRAMEADV.S:1144
-  if ne goto :nomask       ; FRAMEADV.S:1145
-:needmask:
-  call addamask                  ; FRAMEADV.S:1147
-:nomask:
-  tail_call adda                ; FRAMEADV.S:1149
-:special:
-  x = *objid@0x00ec        ; FRAMEADV.S:1151
-  cmp x, #panelwof              ; FRAMEADV.S:1152
-  if ne goto :nomask       ; FRAMEADV.S:1153
-  a = #archpanel                  ; FRAMEADV.S:1154
-  tail_call adda1                ; FRAMEADV.S:1155
-:cont1:
+fn drawb:cont1 {
   *IMAGE@0x0004 = a            ; FRAMEADV.S:1076
   a = *(pieceby@0x0053 + x)   ; FRAMEADV.S:1077
 :cont:
@@ -1924,17 +1934,6 @@ drawa:
   a = #ora                  ; FRAMEADV.S:1083
   *OPACITY@0x0006 = a            ; FRAMEADV.S:1084
   tail_call add                ; FRAMEADV.S:1085
-}
-
-fn drawflaska {
-  a = *blockxco@0x00f3        ; FRAMEADV.S:1518
-  *XCO@0x0001 = a            ; FRAMEADV.S:1519
-  a = *Ay@0x00ee        ; FRAMEADV.S:1520
-  *YCO@0x0002 = a            ; FRAMEADV.S:1521
-  x = *state@0x00f0        ; FRAMEADV.S:1522
-  call setupflask                  ; FRAMEADV.S:1523
-  a = #UseLay                  ; FRAMEADV.S:1524
-  tail_call addmidezo                ; FRAMEADV.S:1525
 }
 
 fn :sub {
@@ -1952,17 +1951,4 @@ fn :sub {
   a = #and                  ; FRAMEADV.S:1315
   *OPACITY@0x0006 = a            ; FRAMEADV.S:1316
   tail_call add                ; FRAMEADV.S:1317
-}
-
-fn getloosey {
-  y = a                            ; FRAMEADV.S:1441
-  if pl goto ]rts       ; FRAMEADV.S:1442
-  a = a & #0x7f              ; FRAMEADV.S:1443
-  cmp a, #Ffalling+1              ; FRAMEADV.S:1444
-  if cc goto :ok       ; FRAMEADV.S:1445
-  a = #0x01                  ; FRAMEADV.S:1446
-:ok:
-  y = a                            ; FRAMEADV.S:1447
-]rts:
-  return                           ; FRAMEADV.S:1448
 }

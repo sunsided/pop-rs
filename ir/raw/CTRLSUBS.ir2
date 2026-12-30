@@ -59,6 +59,7 @@ fn handler {
   call offtop                  ; CTRLSUBS.S:190
   tail_call handler                ; CTRLSUBS.S:191
 :3:
+  cmp a, #0x03              ; CTRLSUBS.S:193
   if a < #0x03 goto :rts  ; CTRLSUBS.S:194
   call offbot                  ; CTRLSUBS.S:195
   tail_call handler                ; CTRLSUBS.S:196
@@ -409,12 +410,15 @@ fn INDEXBLOCK {
   c = 0                            ; CTRLSUBS.S:625
   a = a + *(Mult10@0x1200 + y) + c   ; CTRLSUBS.S:626
   y = a                            ; CTRLSUBS.S:628
+  c = 0                            ; CTRLSUBS.S:629
   return                           ; CTRLSUBS.S:630
 :os:
   y = #0x1e                  ; CTRLSUBS.S:632
+  c = 1                            ; CTRLSUBS.S:633
   return                           ; CTRLSUBS.S:634
 :above:
   y = *tempblockx@0x0091        ; CTRLSUBS.S:636
+  c = 1                            ; CTRLSUBS.S:637
 ]rts:
   return                           ; CTRLSUBS.S:638
 }
@@ -556,12 +560,15 @@ fn SETUPCHAR {
 
 fn SETUPSWORD {
   a = *CharID@0x004d        ; CTRLSUBS.S:853
+  cmp a, #0x02              ; CTRLSUBS.S:854
   if a != #0x02 goto :3  ; CTRLSUBS.S:855
   a = *CharLife@0x004f        ; CTRLSUBS.S:856
   if a <0 goto :2  ; CTRLSUBS.S:857
 :3:
   a = *CharPosn@0x0040        ; CTRLSUBS.S:859
+  cmp a, #0xe5              ; CTRLSUBS.S:860
   if a < #0xe5 goto :1  ; CTRLSUBS.S:861
+  cmp a, #0xee              ; CTRLSUBS.S:862
   if a < #0xee goto :2  ; CTRLSUBS.S:863
 :1:
   a = *CharSword@0x004e        ; CTRLSUBS.S:864
@@ -822,7 +829,7 @@ fn QUICKFLOOR {
   c = 1                            ; CTRLSUBS.S:1223
   a = a - #0x01 - (1 - c)        ; CTRLSUBS.S:1224
   if a >=0 goto :loop  ; CTRLSUBS.S:1225
-]rts:
+]rts_2:
   return                           ; CTRLSUBS.S:1227
 }
 
@@ -834,6 +841,7 @@ fn markul {
 marksm1:
   call markhalf                  ; CTRLSUBS.S:1237
   a = *topblock@0x00bc        ; CTRLSUBS.S:1239
+  cmp a, *bottomblock@0x00bd    ; CTRLSUBS.S:1240
   if a == *bottomblock@0x00bd goto ]rts  ; CTRLSUBS.S:1241
   *tempblocky@0x0092 = a            ; CTRLSUBS.S:1242
   call indexblock                  ; CTRLSUBS.S:1244
@@ -1020,10 +1028,15 @@ fn zerocrop {
 }
 
 fn CMPSPACE {
+  cmp a, #space              ; CTRLSUBS.S:1507
   if a == #space goto :space  ; CTRLSUBS.S:1508
+  cmp a, #pillartop              ; CTRLSUBS.S:1509
   if a == #pillartop goto :space  ; CTRLSUBS.S:1510
+  cmp a, #panelwof              ; CTRLSUBS.S:1511
   if a == #panelwof goto :space  ; CTRLSUBS.S:1512
+  cmp a, #block              ; CTRLSUBS.S:1513
   if a == #block goto :space  ; CTRLSUBS.S:1514
+  cmp a, #archtop1              ; CTRLSUBS.S:1515
   if a >= #archtop1 goto :space  ; CTRLSUBS.S:1516
   a = #0x01                  ; CTRLSUBS.S:1518
   return                           ; CTRLSUBS.S:1519
@@ -1033,19 +1046,25 @@ fn CMPSPACE {
 }
 
 fn CMPBARR {
+  cmp a, #panelwif              ; CTRLSUBS.S:1534
   if a == #panelwif goto :b1  ; CTRLSUBS.S:1535
+  cmp a, #panelwof              ; CTRLSUBS.S:1536
   if a == #panelwof goto :b1  ; CTRLSUBS.S:1537
+  cmp a, #gate              ; CTRLSUBS.S:1538
   if a != #gate goto :2  ; CTRLSUBS.S:1539
 :b1:
   a = #0x01                  ; CTRLSUBS.S:1541
   return                           ; CTRLSUBS.S:1542
 :2:
+  cmp a, #mirror              ; CTRLSUBS.S:1544
   if a == #mirror goto :yes3  ; CTRLSUBS.S:1545
+  cmp a, #slicer              ; CTRLSUBS.S:1547
   if a != #slicer goto :3  ; CTRLSUBS.S:1548
 :yes3:
   a = #0x03                  ; CTRLSUBS.S:1550
   return                           ; CTRLSUBS.S:1551
 :3:
+  cmp a, #block              ; CTRLSUBS.S:1553
   if a != #block goto :4  ; CTRLSUBS.S:1554
   a = #0x04                  ; CTRLSUBS.S:1556
   return                           ; CTRLSUBS.S:1557
@@ -1061,10 +1080,13 @@ fn CMPBARR {
 }
 
 fn CMPWALL {
+  cmp a, #block              ; CTRLSUBS.S:1572
   if a == #block goto :yes  ; CTRLSUBS.S:1573
   x = *CharFace@0x0043        ; CTRLSUBS.S:1574
   if x >=0 goto :no  ; CTRLSUBS.S:1575
+  cmp a, #panelwif              ; CTRLSUBS.S:1576
   if a == #panelwif goto :yes  ; CTRLSUBS.S:1577
+  cmp a, #panelwof              ; CTRLSUBS.S:1578
   if a == #panelwof goto :yes  ; CTRLSUBS.S:1579
 :no:
   a = #0x01                  ; CTRLSUBS.S:1580
@@ -1137,16 +1159,20 @@ fn GETFRAMEINFO {
 fn usealtsets {
   x = *CharID@0x004d        ; CTRLSUBS.S:1686
   if x == #0x00 goto ]rts  ; CTRLSUBS.S:1687
+  cmp x, #0x18              ; CTRLSUBS.S:1688
   if x == #0x18 goto ]rts  ; CTRLSUBS.S:1689
   if x >= #0x05 goto :usealt2  ; CTRLSUBS.S:1691
   a = *CharPosn@0x0040        ; CTRLSUBS.S:1693
   if x < #0x02 goto :1  ; CTRLSUBS.S:1695
+  cmp a, #0x66              ; CTRLSUBS.S:1696
   if a < #0x66 goto ]rts  ; CTRLSUBS.S:1697
   if a >= #0x6b goto :1  ; CTRLSUBS.S:1699
   c = 0                            ; CTRLSUBS.S:1701
   a = a + #0x46 + c              ; CTRLSUBS.S:1702
 :1:
+  cmp a, #0x96              ; CTRLSUBS.S:1704
   if a < #0x96 goto ]rts  ; CTRLSUBS.S:1705
+  cmp a, #0xbe              ; CTRLSUBS.S:1706
   if a >= #0xbe goto ]rts  ; CTRLSUBS.S:1707
   c = 1                            ; CTRLSUBS.S:1709
   a = a - #0x95 - (1 - c)        ; CTRLSUBS.S:1710
@@ -1155,8 +1181,10 @@ fn usealtsets {
   a = *CharPosn@0x0040        ; CTRLSUBS.S:1714
   tail_call getaltframe2                ; CTRLSUBS.S:1715
 ]os:
+  cmp y, #0x0a              ; CTRLSUBS.S:1728
   if y >= #0x0a goto ]rts  ; CTRLSUBS.S:1729
   *(topbuf@0x5f2c + y) = a   ; CTRLSUBS.S:1730
+  c = 1                            ; CTRLSUBS.S:1731
 ]rts:
   return                           ; CTRLSUBS.S:1732
 }
@@ -1166,8 +1194,10 @@ fn MARKRED {
   *(redbuf@0x5e5a + y) = a   ; CTRLSUBS.S:1736
   return                           ; CTRLSUBS.S:1737
 ]os:
+  cmp y, #0x0a              ; CTRLSUBS.S:1728
   if y >= #0x0a goto ]rts  ; CTRLSUBS.S:1729
   *(topbuf@0x5f2c + y) = a   ; CTRLSUBS.S:1730
+  c = 1                            ; CTRLSUBS.S:1731
 ]rts:
   return                           ; CTRLSUBS.S:1732
 }
@@ -1194,6 +1224,7 @@ fn MARKWIPE {
 :1:
   a = pop                          ; CTRLSUBS.S:1754
   *(wipebuf@0x5eb4 + y) = a   ; CTRLSUBS.S:1755
+  c = 0                            ; CTRLSUBS.S:1756
   return                           ; CTRLSUBS.S:1757
 ]rts:
   return                           ; CTRLSUBS.S:1732
@@ -1204,8 +1235,10 @@ fn MARKMOVE {
   *(movebuf@0x5ed2 + y) = a   ; CTRLSUBS.S:1761
   return                           ; CTRLSUBS.S:1762
 ]os:
+  cmp y, #0x0a              ; CTRLSUBS.S:1728
   if y >= #0x0a goto ]rts  ; CTRLSUBS.S:1729
   *(topbuf@0x5f2c + y) = a   ; CTRLSUBS.S:1730
+  c = 1                            ; CTRLSUBS.S:1731
 ]rts:
   return                           ; CTRLSUBS.S:1732
 }
@@ -1226,8 +1259,10 @@ fn MARKHALF {
   *(halfbuf@0x5e3c + y) = a   ; CTRLSUBS.S:1771
   return                           ; CTRLSUBS.S:1772
 ]os:
+  cmp y, #0x0a              ; CTRLSUBS.S:1728
   if y >= #0x0a goto ]rts  ; CTRLSUBS.S:1729
   *(topbuf@0x5f2c + y) = a   ; CTRLSUBS.S:1730
+  c = 1                            ; CTRLSUBS.S:1731
 ]rts:
   return                           ; CTRLSUBS.S:1732
 }
@@ -1258,7 +1293,9 @@ fn CHECKLEDGE {
   a = *(BlueSpec@0x0026)[y]   ; CTRLSUBS.S:1817
   *tempstate@0x00f2 = a            ; CTRLSUBS.S:1818
   a = *blockid@0x008b        ; CTRLSUBS.S:1820
+  cmp a, #block              ; CTRLSUBS.S:1822
   if a == #block goto :no  ; CTRLSUBS.S:1823
+  cmp a, #panelwof              ; CTRLSUBS.S:1825
   if a != #panelwof goto :cont  ; CTRLSUBS.S:1826
   bit *CharFace@0x0043                ; CTRLSUBS.S:1828
   if pl goto :no       ; CTRLSUBS.S:1829
@@ -1266,10 +1303,12 @@ fn CHECKLEDGE {
   call cmpspace                  ; CTRLSUBS.S:1831
   if ne goto :no       ; CTRLSUBS.S:1832
   a = *ztemp@0x00e9        ; CTRLSUBS.S:1836
+  cmp a, #loose              ; CTRLSUBS.S:1838
   if a != #loose goto :notloose  ; CTRLSUBS.S:1839
   bit *tempstate@0x00f2                ; CTRLSUBS.S:1841
   if ne goto :no       ; CTRLSUBS.S:1842
 :notloose:
+  cmp a, #panelwif              ; CTRLSUBS.S:1845
   if a != #panelwif goto :cont2  ; CTRLSUBS.S:1846
   bit *CharFace@0x0043                ; CTRLSUBS.S:1848
   if mi goto :no       ; CTRLSUBS.S:1849
@@ -1441,6 +1480,7 @@ fn BOOSTMETER {
 
 fn GETOPDIST {
   a = *CharScrn@0x004b        ; CTRLSUBS.S:2053
+  cmp a, *OpScrn@0x03a7    ; CTRLSUBS.S:2054
   if a != *OpScrn@0x03a7 goto :safe  ; CTRLSUBS.S:2055
   a = *OpX@0x039d        ; CTRLSUBS.S:2059
   if a < *CharX@0x0041 goto :neg  ; CTRLSUBS.S:2061
@@ -1471,6 +1511,7 @@ fn GETOPDIST {
   a = a ^ *OpFace@0x039f              ; CTRLSUBS.S:2090
   if a >=0 goto :done  ; CTRLSUBS.S:2091
   a = x                            ; CTRLSUBS.S:2092
+  cmp a, #127-estwidth              ; CTRLSUBS.S:2093
   if a >= #127-estwidth goto :done2  ; CTRLSUBS.S:2094
   c = 0                            ; CTRLSUBS.S:2095
   a = a + #estwidth + c              ; CTRLSUBS.S:2096

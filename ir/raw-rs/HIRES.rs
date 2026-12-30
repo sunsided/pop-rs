@@ -1032,6 +1032,10 @@ impl Cpu {
     }
 
     fn shiftoffset(&mut self) {
+        let _o: u8 = 0x06;
+        self.flags.c = self.reg.x >= _o;
+        self.flags.z = self.reg.x == _o;
+        self.flags.n = (self.reg.x.wrapping_sub(_o) >> 7) != 0;
         if self.reg.x >= 0x06 {
             self.set_x(self.reg.x.wrapping_sub(1));
             return;

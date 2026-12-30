@@ -60,6 +60,10 @@ pub fn handler(cpu: &mut Cpu) {
         if cpu.reg.a < 0x0a {
             cpu.set_a(cpu.mem[sym::tempblocky]);
             if (cpu.reg.a as i8) >= 0 {
+                let _o: u8 = 0x03;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a < 0x03 {
                     return;
                 }
@@ -538,6 +542,7 @@ pub fn INDEXBLOCK(cpu: &mut Cpu) {
     cpu.set_y(cpu.mem[sym::tempblocky]);
     if (cpu.reg.y as i8) < 0 {
         cpu.set_y(cpu.mem[sym::tempblockx]);
+        cpu.flags.c = true;
         return;
     }
     if cpu.reg.y < 0x03 {
@@ -548,10 +553,12 @@ pub fn INDEXBLOCK(cpu: &mut Cpu) {
             cpu.flags.c = (_r >> 8) != 0;
             cpu.set_a(_r as u8);
             cpu.set_y(cpu.reg.a);
+            cpu.flags.c = false;
             return;
         }
     }
     cpu.set_y(0x1e);
+    cpu.flags.c = true;
     return;
 }
 
@@ -775,6 +782,10 @@ pub fn SETUPCHAR(cpu: &mut Cpu) {
 pub fn SETUPSWORD(cpu: &mut Cpu) {
     'b5: {
         cpu.set_a(cpu.mem[sym::CharID]);
+        let _o: u8 = 0x02;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a == 0x02 {
             cpu.set_a(cpu.mem[sym::CharLife]);
             if (cpu.reg.a as i8) < 0 {
@@ -782,7 +793,15 @@ pub fn SETUPSWORD(cpu: &mut Cpu) {
             }
         }
         cpu.set_a(cpu.mem[sym::CharPosn]);
+        let _o: u8 = 0xe5;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a >= 0xe5 {
+            let _o: u8 = 0xee;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a < 0xee {
                 break 'b5;
             }
@@ -1083,7 +1102,7 @@ pub fn QUICKFLOOR(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a < 0x4e {
-                    pc = 15;
+                    pc = 5;
                 } else {
                     pc = 4;
                 }
@@ -1141,7 +1160,7 @@ pub fn QUICKFLOOR(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a != 0x06 {
-                    pc = 15;
+                    pc = 5;
                 } else {
                     pc = 10;
                 }
@@ -1177,7 +1196,7 @@ pub fn QUICKFLOOR(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a == cpu.mem[sym::leftblock] {
-                    pc = 15;
+                    pc = 5;
                 } else {
                     pc = 14;
                 }
@@ -1208,6 +1227,10 @@ pub fn markul(cpu: &mut Cpu) {
     cpu.set_a(0x02);
     MARKHALF(cpu);
     cpu.set_a(cpu.mem[sym::topblock]);
+    let _o: u8 = cpu.mem[sym::bottomblock];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a == cpu.mem[sym::bottomblock] {
         return;
     }
@@ -1512,16 +1535,37 @@ pub fn zerocrop(cpu: &mut Cpu) {
 
 #[doc(alias = "cmpspace")]
 pub fn CMPSPACE(cpu: &mut Cpu) {
-    match cpu.reg.a {
-        0x00 | 0x09 | 0x0c | 0x14 => {
-            cpu.set_a(0x00);
-            return;
+    let _o: u8 = 0x00;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x00 {
+        let _o: u8 = 0x09;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a != 0x09 {
+            let _o: u8 = 0x0c;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x0c {
+                let _o: u8 = 0x14;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x14 {
+                    let _o: u8 = 0x1a;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a < 0x1a {
+                        cpu.set_a(0x01);
+                        return;
+                    }
+                }
+            }
         }
-        _ => {}
-    }
-    if cpu.reg.a < 0x1a {
-        cpu.set_a(0x01);
-        return;
     }
     cpu.set_a(0x00);
     return;
@@ -1529,37 +1573,73 @@ pub fn CMPSPACE(cpu: &mut Cpu) {
 
 #[doc(alias = "cmpbarr")]
 pub fn CMPBARR(cpu: &mut Cpu) {
-    match cpu.reg.a {
-        0x07 | 0x0c | 0x04 => {
-            cpu.set_a(0x01);  // panel/gate
-            return;
+    let _o: u8 = 0x07;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.a != 0x07 {
+        let _o: u8 = 0x0c;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+        if cpu.reg.a != 0x0c {
+            let _o: u8 = 0x04;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+            if cpu.reg.a != 0x04 {
+                let _o: u8 = 0x0d;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                if cpu.reg.a != 0x0d {
+                    let _o: u8 = 0x12;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                    if cpu.reg.a != 0x12 {
+                        let _o: u8 = 0x14;
+                        cpu.flags.c = cpu.reg.a >= _o;
+                        cpu.flags.z = cpu.reg.a == _o;
+                        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
+                        if cpu.reg.a != 0x14 {
+                            cpu.set_a(0x00);
+                            return;
+                        }
+                        cpu.set_a(0x04);  // block
+                        return;
+                    }
+                }
+                cpu.set_a(0x03);  // mirror/slicer
+                return;
+            }
         }
-        _ => {}
     }
-    match cpu.reg.a {
-        0x0d | 0x12 => {
-            cpu.set_a(0x03);  // mirror/slicer
-            return;
-        }
-        _ => {}
-    }
-    if cpu.reg.a != 0x14 {
-        cpu.set_a(0x00);
-        return;
-    }
-    cpu.set_a(0x04);  // block
+    cpu.set_a(0x01);  // panel/gate
     return;
 }
 
 #[doc(alias = "cmpwall")]
 pub fn CMPWALL(cpu: &mut Cpu) {
     'b5: {
+        let _o: u8 = 0x14;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a != 0x14 {
             cpu.set_x(cpu.mem[sym::CharFace]);
             if (cpu.reg.x as i8) < 0 {
+                let _o: u8 = 0x07;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a == 0x07 {
                     break 'b5;
                 } else {
+                    let _o: u8 = 0x0c;
+                    cpu.flags.c = cpu.reg.a >= _o;
+                    cpu.flags.z = cpu.reg.a == _o;
+                    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                     if cpu.reg.a == 0x0c {
                         break 'b5;
                     }
@@ -1647,11 +1727,15 @@ pub fn GETFRAMEINFO(cpu: &mut Cpu) {
 
 pub fn usealtsets(cpu: &mut Cpu) {
     cpu.set_x(cpu.mem[sym::CharID]);
-    match cpu.reg.x {
-        0x00 | 0x18 => {
-            return;
-        }
-        _ => {}
+    if cpu.reg.x == 0x00 {
+        return;
+    }
+    let _o: u8 = 0x18;
+    cpu.flags.c = cpu.reg.x >= _o;
+    cpu.flags.z = cpu.reg.x == _o;
+    cpu.flags.n = (cpu.reg.x.wrapping_sub(_o) >> 7) != 0;
+    if cpu.reg.x == 0x18 {
+        return;
     }
     if cpu.reg.x >= 0x05 {
         cpu.set_a(cpu.mem[sym::CharPosn]);
@@ -1660,6 +1744,10 @@ pub fn usealtsets(cpu: &mut Cpu) {
     }
     cpu.set_a(cpu.mem[sym::CharPosn]);
     if cpu.reg.x >= 0x02 {
+        let _o: u8 = 0x66;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a < 0x66 {
             return;
         }
@@ -1670,9 +1758,17 @@ pub fn usealtsets(cpu: &mut Cpu) {
             cpu.set_a(_r as u8);
         }
     }
+    let _o: u8 = 0x96;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a < 0x96 {
         return;
     }
+    let _o: u8 = 0xbe;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a >= 0xbe {
         return;
     }
@@ -1687,10 +1783,15 @@ pub fn usealtsets(cpu: &mut Cpu) {
 #[doc(alias = "markred")]
 pub fn MARKRED(cpu: &mut Cpu) {
     if cpu.flags.c {
+        let _o: u8 = 0x0a;
+        cpu.flags.c = cpu.reg.y >= _o;
+        cpu.flags.z = cpu.reg.y == _o;
+        cpu.flags.n = (cpu.reg.y.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.y >= 0x0a {
             return;
         }
         cpu.mem[(sym::topbuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+        cpu.flags.c = true;
         return;
     }
     cpu.mem[(sym::redbuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
@@ -1730,16 +1831,22 @@ pub fn MARKWIPE(cpu: &mut Cpu) {
     let _v = cpu.stack.pop().expect("pla on empty stack");
     cpu.set_a(_v);
     cpu.mem[(sym::wipebuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+    cpu.flags.c = false;
     return;
 }
 
 #[doc(alias = "markmove")]
 pub fn MARKMOVE(cpu: &mut Cpu) {
     if cpu.flags.c {
+        let _o: u8 = 0x0a;
+        cpu.flags.c = cpu.reg.y >= _o;
+        cpu.flags.z = cpu.reg.y == _o;
+        cpu.flags.n = (cpu.reg.y.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.y >= 0x0a {
             return;
         }
         cpu.mem[(sym::topbuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+        cpu.flags.c = true;
         return;
     }
     cpu.mem[(sym::movebuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
@@ -1762,10 +1869,15 @@ pub fn MARKFLOOR(cpu: &mut Cpu) {
 #[doc(alias = "markhalf")]
 pub fn MARKHALF(cpu: &mut Cpu) {
     if cpu.flags.c {
+        let _o: u8 = 0x0a;
+        cpu.flags.c = cpu.reg.y >= _o;
+        cpu.flags.z = cpu.reg.y == _o;
+        cpu.flags.n = (cpu.reg.y.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.y >= 0x0a {
             return;
         }
         cpu.mem[(sym::topbuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
+        cpu.flags.c = true;
         return;
     }
     cpu.mem[(sym::halfbuf + cpu.reg.y as usize) & 0xffff] = cpu.reg.a;
@@ -1806,7 +1918,15 @@ pub fn CHECKLEDGE(cpu: &mut Cpu) {
         cpu.set_a(cpu.mem[((cpu.mem[sym::BlueSpec] as usize | (cpu.mem[sym::BlueSpec + 1] as usize) << 8) + cpu.reg.y as usize) & 0xffff]);
         cpu.mem[sym::tempstate] = cpu.reg.a;
         cpu.set_a(cpu.mem[sym::blockid]);
+        let _o: u8 = 0x14;
+        cpu.flags.c = cpu.reg.a >= _o;
+        cpu.flags.z = cpu.reg.a == _o;
+        cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
         if cpu.reg.a != 0x14 {
+            let _o: u8 = 0x0c;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a == 0x0c {
                 let _o: u8 = cpu.mem[sym::CharFace];
                 cpu.flags.z = (cpu.reg.a & _o) == 0;
@@ -1818,6 +1938,10 @@ pub fn CHECKLEDGE(cpu: &mut Cpu) {
             CMPSPACE(cpu);
             if cpu.flags.z {
                 cpu.set_a(cpu.mem[sym::ztemp]);
+                let _o: u8 = 0x0b;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a == 0x0b {
                     let _o: u8 = cpu.mem[sym::tempstate];
                     cpu.flags.z = (cpu.reg.a & _o) == 0;
@@ -1826,6 +1950,10 @@ pub fn CHECKLEDGE(cpu: &mut Cpu) {
                         break 'b10;
                     }
                 }
+                let _o: u8 = 0x07;
+                cpu.flags.c = cpu.reg.a >= _o;
+                cpu.flags.z = cpu.reg.a == _o;
+                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a == 0x07 {
                     let _o: u8 = cpu.mem[sym::CharFace];
                     cpu.flags.z = (cpu.reg.a & _o) == 0;
@@ -2110,6 +2238,10 @@ pub fn BOOSTMETER(cpu: &mut Cpu) {
 #[doc(alias = "getopdist")]
 pub fn GETOPDIST(cpu: &mut Cpu) {
     cpu.set_a(cpu.mem[sym::CharScrn]);
+    let _o: u8 = cpu.mem[sym::OpScrn];
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a != cpu.mem[sym::OpScrn] {
         cpu.set_x(0x7f);  // arbitrary large dist.
     } else {
@@ -2156,6 +2288,10 @@ pub fn GETOPDIST(cpu: &mut Cpu) {
         cpu.set_a(cpu.reg.a ^ cpu.mem[sym::OpFace]);
         if (cpu.reg.a as i8) < 0 {
             cpu.set_a(cpu.reg.x);
+            let _o: u8 = 0x72;
+            cpu.flags.c = cpu.reg.a >= _o;
+            cpu.flags.z = cpu.reg.a == _o;
+            cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
             if cpu.reg.a < 0x72 {
                 cpu.flags.c = false;
                 let _r = (cpu.reg.a as u16) + (0x0d) as u16 + (cpu.flags.c as u16);

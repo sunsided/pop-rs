@@ -24,9 +24,10 @@ Skipped when `cargo` is absent (e.g. minimal CI images), mirroring the
 
 from __future__ import annotations
 
+import multiprocessing
+import os
 import random
 import shutil
-import signal
 import subprocess
 from pathlib import Path
 
@@ -168,20 +169,79 @@ _SWEEP_RNG_SEED = 0xC0FFEE
 # Five seeds per routine widens the state-space exploration ~2.5x over
 # the original 2 — every routine that completes does so under more
 # distinct random register / RAM starts, so a state-dependent
-# interpreter / crate disagreement has more chances to surface. Cost is
-# proportional sweep runtime (~5 minutes for the seeded sweep alone).
+# interpreter / crate disagreement has more chances to surface.
 # A 5-seed run pinned at 0 divergences when this was raised, so the
 # wider coverage is sound.
 _SWEEP_SEEDS_PER_ROUTINE = 5
-_INTERP_TIMEOUT_S = 0.5  # skip routines that loop on a wild RAM seed
+# Step budget per run, for routines that loop on a wild RAM seed. The longest
+# routine that completes needs just under this many (master/cutprincess1).
+_SWEEP_MAX_STEPS = 400_000
+# Coverage floor, a little under what the budget reaches today. If a lifter
+# change drops below it, the sweep has stopped checking something.
+_SWEEP_MIN_COMPARED = 3600
+_SWEEP_MAX_UNCOMPARED_ROUTINES = 75
+
+_sweep_env: tuple = ()
 
 
-class _Timeout(Exception):
-    pass
+def _sweep_init(diffrun_bin, ir3_modules):
+    global _sweep_env
+    _sweep_env = (diffrun_bin, ir3_modules)
 
 
-def _on_alarm(signum, frame):
-    raise _Timeout()
+def _sweep_routine(job: tuple[int, int]) -> tuple[str, int, list[str]]:
+    """Sweep one routine: its tag, how many seeds compared, divergences."""
+    diffrun_bin, ir3_modules = _sweep_env
+    module = ir3_modules[job[0]]
+    name = module.routines[job[1]].name
+    seg = module.name.lower()
+    ordered = [module] + [m for m in ir3_modules if m is not module]
+    compared = 0
+    divergences: list[str] = []
+    for k in range(_SWEEP_SEEDS_PER_ROUTINE):
+        # Per-combo RNG keyed by (segment, name, k) so each start state is
+        # reproducible in isolation and does not depend on iteration order.
+        rng = random.Random(f"{_SWEEP_RNG_SEED}:{seg}:{name}:{k}")
+        a, x, y, c = (rng.randrange(256), rng.randrange(256),
+                      rng.randrange(256), rng.randrange(2))
+        ram0 = rng.randbytes(0x10000)
+        try:
+            trace = ir3_run(ordered, name, ram=bytearray(ram0),
+                            a=a, x=x, y=y, c=c, max_steps=_SWEEP_MAX_STEPS)
+        except InterpError:
+            # Interpreter can't run this routine from this state
+            # (synthetic-label access, unresolved vector call, or out of
+            # steps). Out of scope. Any *other* exception propagates and
+            # fails the test — it'd be a real interpreter/harness
+            # regression, not a skip.
+            continue
+
+        tag = f"{seg}/{name} a={a} x={x} y={y} c={c}"
+        try:
+            p = subprocess.run(
+                [diffrun_bin, seg, name, str(a), str(x), str(y), str(c)],
+                input=ram0, capture_output=True, timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            # Crate looped where the interpreter finished — a termination
+            # divergence.
+            divergences.append(f"{tag}: crate hang (interp completed)")
+            continue
+        if p.returncode != 0:
+            # 3 = panic (e.g. an OOB index the interp wrapped), 2 = unknown
+            # dispatch; both are real divergences. The crate's panic message
+            # (if any) lands on stderr.
+            err = p.stderr.decode(errors="replace").strip()
+            divergences.append(
+                f"{tag}: diffrun exit {p.returncode}" + (f" — {err}" if err else "")
+            )
+            continue
+        out = p.stdout
+        compared += 1
+        if ((out[0], out[1], out[2]) != (trace.a, trace.x, trace.y)
+                or bytes(out[4:]) != bytes(trace.ram)):
+            divergences.append(f"{tag}: state diverges")
+    return f"{seg}/{name}", compared, divergences
 
 
 def test_seeded_sweep_no_divergence(diffrun_bin, ir3_modules):
@@ -192,78 +252,31 @@ def test_seeded_sweep_no_divergence(diffrun_bin, ir3_modules):
     Per (routine, seed) we skip combos the interpreter can't run — a wild
     RAM seed often steers it into a synthetic-label address or an
     unresolved (vector-dispatched) call, or an unterminating loop (cut off
-    by `_INTERP_TIMEOUT_S`). Those aren't statically runnable, so they're
+    by `_SWEEP_MAX_STEPS`). Those aren't statically runnable, so they're
     out of scope. But any *completed* comparison that diverges — or a crate
-    panic / hang where the interpreter finished — fails the test. The
-    skip set may shift with machine speed; the 0-divergence assertion does
-    not.
+    panic / hang where the interpreter finished — fails the test. The skip
+    set is the same on every machine, so the coverage floor holds it.
     """
-    if not hasattr(signal, "setitimer"):
-        pytest.skip("signal.setitimer unavailable (non-POSIX)")
+    jobs = [(mi, ri) for mi, m in enumerate(ir3_modules)
+            for ri in range(len(m.routines))]
+    # `fork` hands the lifted modules to the workers without pickling them.
+    if "fork" not in multiprocessing.get_all_start_methods():
+        pytest.skip("needs fork (non-POSIX)")
+    with multiprocessing.get_context("fork").Pool(
+        min(8, os.cpu_count() or 1), _sweep_init, (diffrun_bin, ir3_modules)
+    ) as pool:
+        results = pool.map(_sweep_routine, jobs, chunksize=4)
 
-    prev = signal.signal(signal.SIGALRM, _on_alarm)
-    divergences: list[str] = []
-    compared = 0
-    try:
-        for module in ir3_modules:
-            seg = module.name.lower()
-            ordered = [module] + [m for m in ir3_modules if m is not module]
-            for r in module.routines:
-                for k in range(_SWEEP_SEEDS_PER_ROUTINE):
-                    # Per-combo RNG keyed by (segment, name, k) so each
-                    # start state is reproducible in isolation and does not
-                    # depend on iteration order or which earlier combos were
-                    # skipped (a machine-dependent timeout must not shift the
-                    # seeds of later combos).
-                    rng = random.Random(f"{_SWEEP_RNG_SEED}:{seg}:{r.name}:{k}")
-                    a, x, y, c = (rng.randrange(256), rng.randrange(256),
-                                  rng.randrange(256), rng.randrange(2))
-                    ram0 = rng.randbytes(0x10000)
-                    signal.setitimer(signal.ITIMER_REAL, _INTERP_TIMEOUT_S)
-                    try:
-                        trace = ir3_run(ordered, r.name, ram=bytearray(ram0),
-                                        a=a, x=x, y=y, c=c)
-                    except (_Timeout, InterpError):
-                        # Interpreter can't run this routine from this state
-                        # (synthetic-label access, unresolved vector call, or
-                        # a loop past the timeout). Out of scope. Any *other*
-                        # exception propagates and fails the test — it'd be a
-                        # real interpreter/harness regression, not a skip.
-                        continue
-                    finally:
-                        signal.setitimer(signal.ITIMER_REAL, 0)
-
-                    tag = f"{seg}/{r.name} a={a} x={x} y={y} c={c}"
-                    try:
-                        p = subprocess.run(
-                            [diffrun_bin, seg, r.name, str(a), str(x), str(y), str(c)],
-                            input=ram0, capture_output=True, timeout=5,
-                        )
-                    except subprocess.TimeoutExpired:
-                        # Crate looped where the interpreter finished — a
-                        # termination divergence.
-                        divergences.append(f"{tag}: crate hang (interp completed)")
-                        continue
-                    if p.returncode != 0:
-                        # 3 = panic (e.g. an OOB index the interp wrapped),
-                        # 2 = unknown dispatch; both are real divergences. The
-                        # crate's panic message (if any) lands on stderr.
-                        err = p.stderr.decode(errors="replace").strip()
-                        divergences.append(
-                            f"{tag}: diffrun exit {p.returncode}"
-                            + (f" — {err}" if err else "")
-                        )
-                        continue
-                    out = p.stdout
-                    compared += 1
-                    if ((out[0], out[1], out[2]) != (trace.a, trace.x, trace.y)
-                            or bytes(out[4:]) != bytes(trace.ram)):
-                        divergences.append(f"{tag}: state diverges")
-    finally:
-        signal.signal(signal.SIGALRM, prev)
-
-    assert compared > 0, "seeded sweep compared nothing — harness/lift broken?"
+    compared = sum(n for _, n, _ in results)
+    divergences = [d for _, _, ds in results for d in ds]
+    never = [tag for tag, n, _ in results if n == 0]
+    print(f"\nsweep: {compared} comparisons; {len(never)} routine(s) never "
+          f"compared: {', '.join(never)}")
     assert not divergences, (
         f"{len(divergences)} seeded divergence(s) over {compared} comparisons:\n"
         + "\n".join(divergences[:25])
+    )
+    assert compared >= _SWEEP_MIN_COMPARED, f"only {compared} comparisons ran"
+    assert len(never) <= _SWEEP_MAX_UNCOMPARED_ROUTINES, (
+        f"{len(never)} routines never compared: {never}"
     )

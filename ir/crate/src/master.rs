@@ -16,7 +16,7 @@ pub fn FIRSTBOOT(cpu: &mut Cpu) {
     crate::ext::rw18(cpu);
     loadperm(cpu);
     driveoff(cpu);
-    crate::ext::checkIIGS(cpu);
+    crate::grafix::CHECKIIGS(cpu);
     crate::topctrl::INITSYSTEM(cpu);
     cpu.mem[sym::invert] = 0x00;
     cpu.mem[sym::soundon] = 0x01;
@@ -24,7 +24,9 @@ pub fn FIRSTBOOT(cpu: &mut Cpu) {
     return;
 }
 
-pub fn loadmusic1(cpu: &mut Cpu) {
+#[doc(alias = "loadmusic1")]
+#[doc(alias = "_reload")]
+pub fn RELOAD(cpu: &mut Cpu) {
     setmain(cpu);
     cpu.set_a(0x22);
     cpu.mem[sym::track] = cpu.reg.a;
@@ -45,7 +47,7 @@ pub fn loadmusic2(cpu: &mut Cpu) {
 }
 
 pub fn loadmusic3(cpu: &mut Cpu) {
-    loadmusic1(cpu);
+    RELOAD(cpu);
     return;
 }
 
@@ -691,21 +693,14 @@ pub fn pauseNI(cpu: &mut Cpu) {
                 cpu.flags.c = (_r >> 8) != 0;
                 cpu.set_a(_r as u8);
                 if cpu.reg.a != 0x00 {
-                    pc = 6;
+                    pauseNI(cpu);
+                    return;
                 } else {
                     pc = 5;
                 }
             }
             5 => {
                 return;
-            }
-            6 => {
-                cpu.set_a(cpu.mem[0xc000]);
-                if (cpu.reg.a as i8) >= 0 {
-                    pc = 6;
-                } else {
-                    return;
-                }
             }
             _ => unreachable!(),
         }
@@ -714,6 +709,10 @@ pub fn pauseNI(cpu: &mut Cpu) {
 
 pub fn StartGame_3f(cpu: &mut Cpu) {
     crate::grafix::MUSICKEYS(cpu);
+    let _o: u8 = 0x80;
+    cpu.flags.c = cpu.reg.a >= _o;
+    cpu.flags.z = cpu.reg.a == _o;
+    cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
     if cpu.reg.a < 0x80 {
         return;
     }
@@ -738,8 +737,9 @@ pub fn StartGame_3f(cpu: &mut Cpu) {
     return;
 }
 
-#[doc(alias = "DOSTARTGAME")]
-pub fn _3a3(cpu: &mut Cpu) {
+#[doc(alias = ":3")]
+#[doc(alias = "_dostartgame")]
+pub fn DOSTARTGAME(cpu: &mut Cpu) {
     crate::unpack::BLACKOUT(cpu);
     LoadStage3(cpu);
     set1stlevel(cpu);
@@ -794,7 +794,7 @@ pub fn LoadStage1A(cpu: &mut Cpu) {
     setmain(cpu);
     crate::ext::rw18(cpu);
     crate::ext::rw18(cpu);
-    loadmusic1(cpu);
+    RELOAD(cpu);
     setaux(cpu);
     cpu.set_a(0xff);
     cpu.mem[sym::BGset1] = cpu.reg.a;
@@ -1136,7 +1136,7 @@ pub fn PlaySongI(cpu: &mut Cpu) {
             0 => {
                 setaux(cpu);
                 if cpu.flags.z {
-                    pc = 12;
+                    pc = 4;
                 } else {
                     pc = 1;
                 }
@@ -1154,7 +1154,7 @@ pub fn PlaySongI(cpu: &mut Cpu) {
             2 => {
                 cpu.set_a(cpu.reg.y);
                 crate::grafix::XMINIT(cpu);
-                pc = 7;
+                pc = 3;
             }
             3 => {
                 StartGame_3f(cpu);
@@ -1164,7 +1164,7 @@ pub fn PlaySongI(cpu: &mut Cpu) {
                 cpu.flags.z = cpu.reg.a == _o;
                 cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
                 if cpu.reg.a != 0x00 {
-                    pc = 7;
+                    pc = 3;
                 } else {
                     pc = 4;
                 }
@@ -1263,29 +1263,14 @@ pub fn tpause(cpu: &mut Cpu) {
                 cpu.flags.c = (_r >> 8) != 0;
                 cpu.set_a(_r as u8);
                 if cpu.reg.a != 0x00 {
-                    pc = 6;
+                    pauseNI(cpu);
+                    return;
                 } else {
                     pc = 5;
                 }
             }
             5 => {
                 return;
-            }
-            6 => {
-                StartGame_3f(cpu);
-                crate::grafix::XMPLAY(cpu);
-                let _o: u8 = 0x00;
-                cpu.flags.c = cpu.reg.a >= _o;
-                cpu.flags.z = cpu.reg.a == _o;
-                cpu.flags.n = (cpu.reg.a.wrapping_sub(_o) >> 7) != 0;
-                if cpu.reg.a != 0x00 {
-                    pc = 6;
-                } else {
-                    pc = 7;
-                }
-            }
-            7 => {
-                pc = 5;
             }
             _ => unreachable!(),
         }
