@@ -17,7 +17,7 @@
 use pop_assets::bgdata::{ROOM_HEIGHT_PX, ROOM_WIDTH_BYTES};
 use pop_assets::disk::Pictures;
 use pop_assets::draz::image_table::{Image, ImageTable};
-use pop_assets::hires::{self, Frame, RenderMode};
+use pop_assets::hires::{self, Frame, RenderMode, HIRES_WIDTH};
 use pop_assets::sprite;
 
 use crate::actor::{Actor, Who};
@@ -389,7 +389,7 @@ pub(crate) enum Step {
 }
 
 /// A picture of [`Pictures`].
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Picture {
     Palace,
     Presents,
@@ -471,17 +471,57 @@ impl Slides {
     }
 
     pub fn render(&self, pictures: &Pictures, mode: RenderMode) -> Option<Frame> {
-        let screen = match self.now {
-            Picture::Palace => &pictures.palace,
+        if self.now == Picture::Black {
+            return hires::render_double(&vec![0; pictures.palace.len()], mode);
+        }
+        hires::render_double(self.screen(pictures), mode)
+    }
+
+    fn screen<'a>(&self, pictures: &'a Pictures) -> &'a [u8] {
+        match self.now {
+            Picture::Palace | Picture::Black => &pictures.palace,
             Picture::Presents => &pictures.presents,
             Picture::Byline => &pictures.byline,
             Picture::Title => &pictures.title,
             Picture::Prologue => &pictures.prologue,
             Picture::SumUp => &pictures.sum_up,
             Picture::Epilogue => &pictures.epilogue,
-            Picture::Black => &vec![0; pictures.palace.len()],
+        }
+    }
+
+    /// The words in the picture, see [`crate::World::letters`].
+    pub fn letters(&self, pictures: &Pictures) -> Option<Vec<Option<bool>>> {
+        /// Around a page of text is an ornate frame.
+        const PAGE: (std::ops::Range<usize>, std::ops::Range<usize>) = (40..520, 17..165);
+        let page = match self.now {
+            Picture::Palace | Picture::Black => return None,
+            Picture::Presents | Picture::Byline | Picture::Title => false,
+            Picture::Prologue | Picture::SumUp | Picture::Epilogue => true,
         };
-        hires::render_double(screen, mode)
+        let width = 2 * HIRES_WIDTH;
+        let dots = |bytes: &[u8]| -> Vec<bool> {
+            let bits = |b: &u8| (0..7).map(move |n| b >> n & 1 > 0).collect::<Vec<_>>();
+            bytes.iter().flat_map(bits).collect()
+        };
+        let (lit, palace) = (dots(self.screen(pictures)), dots(&pictures.palace));
+        // Within a few dots on the same line.
+        let near = |i: usize, reach: usize, is: &dyn Fn(usize) -> bool| {
+            let (line, x) = (i / width * width, i % width);
+            (x.saturating_sub(reach)..(x + reach + 1).min(width)).any(|x| is(line + x))
+        };
+        // Colours are thin stripes; only white has dots side by side, unless it is
+        // part of the palace.
+        let letter = |i: usize| {
+            let new = if page {
+                PAGE.0.contains(&(i % width)) && PAGE.1.contains(&(i / width))
+            } else {
+                near(i, 2, &|i| lit[i] != palace[i])
+            };
+            new && lit[i] && near(i, 1, &|beside| beside != i && lit[beside])
+        };
+        let letters: Vec<_> = (0..lit.len()).map(letter).collect();
+        let around = |i| (letters[i] || near(i, 3, &|i| letters[i])).then_some(letters[i]);
+        Some((0..lit.len()).map(around).collect())
     }
 }
 
@@ -551,5 +591,42 @@ mod tests {
             }
         }
         assert_eq!(played, 18);
+    }
+
+    #[test]
+    fn finds_letters_but_not_the_palace_or_stripes() {
+        // On one line: a white wall that is part of the palace, a coloured
+        // stripe, and a letter.
+        let line = 100 * 80;
+        let mut palace = vec![0; 80 * 192];
+        palace[line + 10] = 0x7f;
+        let mut byline = palace.clone();
+        byline[line + 20] = 0b1;
+        byline[line + 30] = 0b110;
+        let blank = || vec![0; 80 * 192];
+        let pictures = Pictures {
+            presents: blank(),
+            title: blank(),
+            prologue: blank(),
+            sum_up: blank(),
+            epilogue: blank(),
+            palace,
+            byline,
+        };
+        let mut slides = Slides::new(Slides::OPENING);
+        slides.now = Picture::Palace;
+        assert!(slides.letters(&pictures).is_none());
+        slides.now = Picture::Byline;
+        let letters = slides.letters(&pictures).expect("words");
+        let known: Vec<_> = (0..letters.len())
+            .filter(|i| letters[*i].is_some())
+            .collect();
+        // Two dots, and three dark ones on either side.
+        let first = 100 * 560 + 30 * 7 + 1;
+        assert_eq!(known, (first - 3..first + 5).collect::<Vec<_>>());
+        assert_eq!(
+            letters[first - 1..first + 3],
+            [false, true, true, false].map(Some)
+        );
     }
 }

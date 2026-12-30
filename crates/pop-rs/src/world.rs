@@ -728,6 +728,49 @@ impl World {
         self.mode
     }
 
+    /// `true` if the picture is a room of the level, not one of the story's.
+    #[must_use]
+    pub fn in_room(&self) -> bool {
+        self.slides.is_none() && self.story.is_none()
+    }
+
+    /// The words on screen, pixel by pixel of the picture: `true` in a letter,
+    /// `false` right around one. The colours of the Apple II blur them.
+    #[must_use]
+    pub fn letters(&self) -> Option<Vec<Option<bool>>> {
+        if let (Some(slides), Some(pictures)) = (&self.slides, &self.pictures) {
+            return slides.letters(pictures);
+        }
+        let words = self.words().filter(|_| self.in_room())?;
+        let mut dots = scene::message_dots(&self.tables, words);
+        if self.kid.upside_down {
+            let line = 7 * usize::from(ROOM_WIDTH_BYTES);
+            dots = dots.rchunks(line).flatten().copied().collect();
+        }
+        Some(dots)
+    }
+
+    /// Where flames burn in the room on screen, in pixels.
+    #[must_use]
+    pub fn flames(&self) -> Vec<(i32, i32)> {
+        let stage = self.stage();
+        let tiles = (0..3).flat_map(|row| (0..ROOM_WIDTH as i32 - 1).map(move |col| (col, row)));
+        let torches = tiles
+            .filter(|&(col, row)| stage.block(self.room_id(), col, row).kind == TileKind::Torch);
+        // `SETUPFLAME`: in the next tile, above the middle.
+        let flame = |(col, row)| {
+            let y = 63 * row + 13;
+            let height = i32::from(ROOM_HEIGHT_PX);
+            let y = if self.kid.upside_down {
+                height - 1 - y
+            } else {
+                y
+            };
+            (28 * (col + 1) + 11, y)
+        };
+        torches.map(flame).collect()
+    }
+
     /// Debug snapshot of the Prince's geometry for the `pop play` overlay
     /// (see [`PrinceDebug`] for field units).
     #[must_use]
@@ -2535,6 +2578,29 @@ mod tests {
             }
         }
         assert_eq!(traps, 159);
+    }
+
+    #[test]
+    fn letters_are_the_dots_of_the_message() {
+        let mut w = load(1);
+        w.message = None;
+        assert!(w.letters().is_none());
+        w.message = Some((Notice::Time, 5));
+        let letters = w.letters().expect("a message");
+        let frame = w.render(RenderMode::Monochrome).expect("renders");
+        assert_eq!(letters.len() * 4, frame.pixels.len());
+        let mut lit = 0;
+        for (letter, pixel) in letters.iter().zip(frame.pixels.chunks_exact(4)) {
+            if let Some(letter) = letter {
+                assert_eq!(*letter, pixel[0] > 0);
+                lit += u32::from(*letter);
+            }
+        }
+        assert!(lit > 100, "{lit}");
+        // On its head with the rest of the picture.
+        w.kid.upside_down = true;
+        let turned = w.letters().expect("a message");
+        assert_eq!(turned[..280], letters[191 * 280..]);
     }
 
     #[test]

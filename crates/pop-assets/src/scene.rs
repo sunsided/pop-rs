@@ -1075,6 +1075,38 @@ pub enum Message {
     },
 }
 
+impl Message {
+    /// Byte column, bottom line and image of its box.
+    fn place(self) -> (i32, i32, u8) {
+        match self {
+            Self::Continue { low } => (13, if low { 168 } else { 73 }, 0x7c),
+            Self::Level(_) => (15, 90, 0x7b),
+            Self::Time { low, .. } => (11, if low { 153 } else { 90 }, 0x7d),
+        }
+    }
+}
+
+/// Which pixels of a room `message` lights (`true`) and which it darkens;
+/// `None` around its box.
+#[must_use]
+pub fn message_dots(bg: &BiomeTables, message: Message) -> Vec<Option<bool>> {
+    let mut bytes = [0; ROOM_BYTES];
+    draw_message(&mut bytes, bg, message);
+    let (left, bottom, image) = message.place();
+    let (width, height) = bg
+        .resolve(image)
+        .map_or((0, 0), |i| (i.width_bytes, i.height));
+    let columns = left..left + i32::from(width);
+    let lines = bottom - i32::from(height)..bottom;
+    let dot = |i: usize| {
+        let (byte, bit) = (i / 7, i % 7);
+        let (x, y) = (byte % ROOM_BYTES_WIDTH, byte / ROOM_BYTES_WIDTH);
+        let inside = columns.contains(&(x as i32)) && lines.contains(&(y as i32 - 1));
+        inside.then_some(bytes[byte] >> bit & 1 > 0)
+    };
+    (0..7 * ROOM_BYTES).map(dot).collect()
+}
+
 /// Put `message` on top of the finished scene.
 pub fn draw_message(bytes: &mut [u8; ROOM_BYTES], bg: &BiomeTables, message: Message) {
     // Byte column, pixels to the right of it, bottom line and image.
@@ -1097,10 +1129,11 @@ pub fn draw_message(bytes: &mut [u8; ROOM_BYTES], bg: &BiomeTables, message: Mes
         }
     };
     let digit = |n: u8| 0x70 + n;
+    let (x, y, image) = message.place();
+    put(x, 0, y, image, false);
     match message {
-        Message::Continue { low } => put(13, 0, if low { 168 } else { 73 }, 0x7c, false),
+        Message::Continue { .. } => {}
         Message::Level(n) => {
-            put(15, 0, 90, 0x7b, false);
             put(16, if n < 10 { 3 } else { 0 }, 85, 0x7a, true);
             if n >= 10 {
                 put(22, 0, 85, digit(n / 10), true);
@@ -1109,9 +1142,7 @@ pub fn draw_message(bytes: &mut [u8; ROOM_BYTES], bg: &BiomeTables, message: Mes
                 put(22, 3, 85, digit(n), true);
             }
         }
-        Message::Time { left, seconds, low } => {
-            let y = if low { 153 } else { 90 };
-            put(11, 0, y, 0x7d, false);
+        Message::Time { left, seconds, .. } => {
             if left >= 10 {
                 put(12, 0, y - 5, digit(left / 10), true);
             }

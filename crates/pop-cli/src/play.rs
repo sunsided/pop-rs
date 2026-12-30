@@ -60,7 +60,7 @@ pub struct Args {
     #[arg(long)]
     pub mono: bool,
     /// Start with calmer, modern colours and solid surfaces instead of dots
-    /// (Ctrl-P in the game).
+    /// and torchlight (Ctrl-P in the game).
     #[arg(long)]
     pub modern: bool,
 }
@@ -380,6 +380,12 @@ impl GameApp {
         };
         if self.modern {
             palette::modernize(&mut frame);
+            if self.world.in_room() {
+                palette::light(&mut frame, &self.world.flames(), self.world.frame());
+            }
+            if let Some(letters) = self.world.letters() {
+                palette::write(&mut frame, &letters);
+            }
         }
         let size = [
             usize::try_from(frame.width).unwrap_or(0),
