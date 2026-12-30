@@ -24,6 +24,7 @@ Two bodies of Rust come out of this repository:
 - **The game** (`crates/pop-rs/`): a hand-written port that uses the original's
   behaviour and art: all levels with their guards, traps, potions and events,
   the hour on the clock, sound effects, the demo and the princess's scenes.
+  Ctrl-P switches between the original colours and modern ones.
   Games can be saved; the keys are listed in `crates/pop-cli/src/play.rs`.
   The music and the title, prologue and epilogue pictures are not in the
   vendored sources. With an image of the original 3.5" disk (`.po`, `.2mg` or `.woz`),

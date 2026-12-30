@@ -15,7 +15,8 @@
 //! over and Ctrl-R the whole game; Ctrl-S turns the sound off and on, Ctrl-N the
 //! music; Ctrl-G
 //! saves the game (from level 3 on) and Ctrl-L, during the title sequence,
-//! goes on with it; typing SKIP leads to the next level (up to 4).
+//! goes on with it; Ctrl-P switches to modern colours and back (not in the
+//! original); typing SKIP leads to the next level (up to 4).
 
 use std::num::NonZero;
 use std::path::PathBuf;
@@ -32,6 +33,7 @@ use pop_assets::draz::image_table::ImageTable;
 use pop_assets::draz::screen;
 use pop_assets::hires::RenderMode;
 use pop_assets::level::Level;
+use pop_assets::palette;
 use pop_assets::scene::BiomeTables;
 use pop_rs::backend::InputState;
 use pop_rs::sound::play_clicks;
@@ -57,6 +59,10 @@ pub struct Args {
     /// Render in monochrome instead of the NTSC artifact palette.
     #[arg(long)]
     pub mono: bool,
+    /// Start with calmer, modern colours and solid surfaces instead of dots
+    /// (Ctrl-P in the game).
+    #[arg(long)]
+    pub modern: bool,
 }
 
 /// Run the `play` subcommand.
@@ -96,7 +102,8 @@ pub fn run(args: &Args) -> anyhow::Result<()> {
     if args.level.is_none() {
         world.show_title();
     }
-    let app = GameApp::new(root, world, mode);
+    let mut app = GameApp::new(root, world, mode);
+    app.modern = args.modern;
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -185,6 +192,8 @@ struct GameApp {
     root: PathBuf,
     world: World,
     mode: RenderMode,
+    /// Modern colours instead of the original ones.
+    modern: bool,
     texture: Option<TextureHandle>,
     /// Where the sound goes, if there is a device for it.
     speaker: Option<MixerDeviceSink>,
@@ -250,6 +259,7 @@ impl GameApp {
             root,
             world,
             mode,
+            modern: false,
             texture: None,
             speaker: open_speaker(),
             last_tick: None,
@@ -298,6 +308,7 @@ impl GameApp {
                 egui::Key::A if ctrl => self.world.restart(),
                 egui::Key::R if ctrl => self.world.show_title(),
                 egui::Key::S if ctrl => self.muted = !self.muted,
+                egui::Key::P if ctrl => self.modern = !self.modern,
                 egui::Key::N if ctrl => self.no_music = !self.no_music,
                 egui::Key::G => match self.world.save().map(write_save) {
                     Some(Ok(())) => {}
@@ -364,9 +375,12 @@ impl GameApp {
 
     /// Re-render the current world state and upload it to the texture.
     fn refresh_texture(&mut self, ctx: &egui::Context) {
-        let Some(frame) = self.world.render(self.mode) else {
+        let Some(mut frame) = self.world.render(self.mode) else {
             return;
         };
+        if self.modern {
+            palette::modernize(&mut frame);
+        }
         let size = [
             usize::try_from(frame.width).unwrap_or(0),
             usize::try_from(frame.height).unwrap_or(0),

@@ -16,5 +16,6 @@ pub mod disk;
 pub mod draz;
 pub mod hires;
 pub mod level;
+pub mod palette;
 pub mod scene;
 pub mod sprite;
