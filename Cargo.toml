@@ -7,7 +7,7 @@ version = "0.0.0"
 edition = "2021"
 license = "EUPL-1.2"
 repository = "https://github.com/sunsided/pop-rs"
-rust-version = "1.75"
+rust-version = "1.85"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

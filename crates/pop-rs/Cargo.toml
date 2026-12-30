@@ -12,8 +12,3 @@ workspace = true
 
 [dependencies]
 pop-assets = { path = "../pop-assets" }
-
-[features]
-default = []
-backend-sdl2 = []
-backend-headless = []

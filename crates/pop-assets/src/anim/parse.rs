@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::{AnimFrame, FrameDef};
+use super::{AnimFrame, FrameDef, SeqOp};
 
 const FRAMEDEF_SRC: &str =
     include_str!("../../../../vendor/pop-apple2/01 POP Source/Source/FRAMEDEF.S");
@@ -172,6 +172,7 @@ fn assemble() -> Program {
     };
     let mut cur_global = String::new();
     let mut bodies_started = false;
+    let mut switched_off = false;
 
     for raw in SEQTABLE_SRC.lines() {
         let line = strip_comment(raw);
@@ -186,6 +187,16 @@ fn assemble() -> Program {
         } else {
             (None, Some(w0), words.next())
         };
+
+        // The only conditional is a `do 0`: lines the original leaves out.
+        match dir {
+            Some("do") => switched_off = ops == Some("0"),
+            Some("fin") => switched_off = false,
+            _ => {}
+        }
+        if switched_off {
+            continue;
+        }
 
         // `name = value` constant (opcode definitions, org) — opcode set is
         // hard-coded from ANIMCHAR, so skip.
@@ -283,6 +294,66 @@ pub(super) fn parse_sequences() -> Vec<OwnedSequence> {
             Some(walk(&prog, &id_names, *id, name, start))
         })
         .collect()
+}
+
+/// The token stream as a [`SeqOp`] program, plus each id-table sequence's
+/// start index in it.
+pub(super) fn parse_program() -> (Vec<SeqOp>, Vec<(String, u16)>) {
+    let prog = assemble();
+    let byte = |v: i32| byte_i8(v);
+    let id = |v: i32| u8::try_from(v).expect("frame / action is a byte");
+    // First pass: decode, remembering each token's op index and each `goto`.
+    let mut code = Vec::new();
+    let mut op_at: HashMap<usize, u16> = HashMap::new();
+    let mut gotos: Vec<(usize, usize)> = Vec::new();
+    let mut pos = 0;
+    while let Some(tok) = prog.tokens.get(pos) {
+        op_at.insert(pos, u16::try_from(code.len()).expect("program fits u16"));
+        let arg = |n: usize| prog.int_at(pos + n);
+        let (op, len) = match tok {
+            Tok::Int(n) => (SeqOp::Frame(id(*n)), 1),
+            Tok::Word(w) => panic!("stray `dw {w}` in SEQTABLE.S"),
+            Tok::Op(op) => match op {
+                Opcode::Chx => (SeqOp::Chx(byte(arg(1))), 2),
+                Opcode::Chy => (SeqOp::Chy(byte(arg(1))), 2),
+                Opcode::Act => (SeqOp::Act(id(arg(1))), 2),
+                Opcode::Setfall => (SeqOp::SetFall(byte(arg(1)), byte(arg(2))), 3),
+                Opcode::Aboutface => (SeqOp::AboutFace, 1),
+                Opcode::Up => (SeqOp::Row(-1), 1),
+                Opcode::Down => (SeqOp::Row(1), 1),
+                Opcode::Jaru => (SeqOp::Jar(-1), 1),
+                Opcode::Jard => (SeqOp::Jar(0), 1),
+                Opcode::Goto => {
+                    gotos.push((code.len(), pos));
+                    (SeqOp::Goto(0), 2)
+                }
+                Opcode::Ifwtless => {
+                    gotos.push((code.len(), pos));
+                    (SeqOp::IfWeightless(0), 2)
+                }
+                Opcode::Effect => (SeqOp::Effect, 2),
+                Opcode::Tap => (SeqOp::Tap(id(arg(1))), 2),
+                Opcode::Nextlevel => (SeqOp::NextLevel, 1),
+                Opcode::Die => (SeqOp::Nop, 1),
+            },
+        };
+        code.push(op);
+        pos += len;
+    }
+    for (op, pos) in gotos {
+        let label = prog.word_at(pos + 1).expect("goto has a target");
+        let target = prog.resolve(label, pos).expect("goto target exists");
+        code[op] = match code[op] {
+            SeqOp::IfWeightless(_) => SeqOp::IfWeightless(op_at[&target]),
+            _ => SeqOp::Goto(op_at[&target]),
+        };
+    }
+    let entries = prog
+        .id_table
+        .iter()
+        .map(|(_, name)| (name.clone(), op_at[&prog.labels[name]]))
+        .collect();
+    (code, entries)
 }
 
 /// A sane upper bound on interpreter steps per sequence: every real one

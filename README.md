@@ -16,9 +16,22 @@ For level/tile inspection, an editor is available:
 
 ## Status
 
-Pass 0 ([Merlin] lex/parse) and a first slice of Pass 1 (mechanical lift to IR1
-plus a Python interpreter for differential testing) are working on the AUTO.S
-combat-button pilot. Pass 2/3/4 not started.
+Two bodies of Rust come out of this repository:
+
+- **The lift** (`ir/crate/`): all 826 original routines go from [Merlin] source
+  through IR1–IR3 to compiling, generated Rust. Tests run the generated code
+  against a Python interpreter of the same IR. It is a reference, not the game.
+- **The game** (`crates/pop-rs/`): a hand-written port that uses the original's
+  behaviour and art: all levels with their guards, traps, potions and events,
+  the hour on the clock, sound effects, the demo and the princess's scenes.
+  Missing, because the vendored sources do not contain them: the music, and the
+  title, prologue and epilogue pictures.
+  Try it with `task play` (or
+  `cargo run -p pop-cli --bin pop --features game -- play`); add `--level 3` to
+  start there. On Linux the build needs the ALSA headers (`libasound2-dev`).
+
+Still planned: having pass 4 generate the port's own modules
+(`crates/pop-rs/src/modules/`) on top of the backend traits.
 
 [Merlin]: https://en.wikipedia.org/wiki/Merlin_(assembler)
 
@@ -47,6 +60,8 @@ pop-lifter lift CTRL.S --entry CHECKFLOOR --out ir/pilot/checkfloor.ir1
 pop-lifter struct CTRL.S --entry CHECKFLOOR --out ir/pilot/checkfloor.ir2
 pop-lifter reloop CTRL.S --entry CHECKFLOOR --out ir/pilot/checkfloor.ir3
 pop-lifter lift-all --out-dir ir/raw
+pop-lifter emit-all
+pop-lifter emit-crate
 ```
 
 `tests/test_artifacts.py` re-generates them in-memory and fails CI on drift.
@@ -84,7 +99,7 @@ crate has no runtime `.S` parse. Regenerate with `task gen:anim`; the
 
 See [`docs/architecture.md`](./docs/architecture.md) for details.
 
-## Building (eventually)
+## Building
 
 ```sh
 git clone --recurse-submodules https://github.com/sunsided/pop-rs.git
@@ -93,6 +108,9 @@ cd pop-rs
 pip install -e tooling/pop_lifter
 # Rust port
 cargo build
+# play it / browse the levels (needs https://taskfile.dev)
+task play
+task editor
 ```
 
 ## Licensing

@@ -501,6 +501,7 @@ impl EditorApp {
 
     /// Render every placed room of the loaded level into an egui
     /// texture. Called on level load and when the render mode changes.
+    #[allow(clippy::too_many_lines)] // one linear pass; splitting it only hides the order
     fn refresh_room_textures(&mut self, ctx: &egui::Context, anim: Anim, only: Option<&[usize]>) {
         let full = only.is_none();
         if full {
@@ -875,8 +876,8 @@ impl EditorApp {
         self.zoom = fit_zoom_w.min(fit_zoom_h).clamp(MIN_ZOOM, MAX_ZOOM);
         // Centre the bounding box in the viewport.
         let center_world = Vec2::new(
-            (bb_min.0 as f32 + bb_max.0 as f32) * 0.5 * BASE_TILE_W * self.zoom,
-            (bb_min.1 as f32 + bb_max.1 as f32) * 0.5 * BASE_TILE_H * self.zoom,
+            f32::midpoint(bb_min.0 as f32, bb_max.0 as f32) * BASE_TILE_W * self.zoom,
+            f32::midpoint(bb_min.1 as f32, bb_max.1 as f32) * BASE_TILE_H * self.zoom,
         );
         let viewport_center =
             (viewport.min.to_vec2() + viewport.max.to_vec2()) * 0.5 - viewport.min.to_vec2();
@@ -1079,7 +1080,7 @@ impl EditorApp {
             ui.label(format!("status: {}", self.state.status));
             ui.separator();
             if let Some((room, col, row)) = self.hover {
-                let block = u16::from(row) * ROOM_WIDTH as u16 + u16::from(col);
+                let block = usize::from(row) * ROOM_WIDTH + usize::from(col);
                 ui.label(format!(
                     "hover: room {room} tile ({col}, {row}) block {block}"
                 ));
@@ -1143,6 +1144,7 @@ impl EditorApp {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_lines)] // one linear pass; splitting it only hides the order
     fn draw_one_room(
         &self,
         painter: &egui::Painter,
@@ -1274,7 +1276,7 @@ impl EditorApp {
             painter.rect_stroke(
                 room_rect,
                 0.0,
-                Stroke::new(1.5, Color32::from_rgb(70, 70, 100)),
+                Stroke::new(1.5_f32, Color32::from_rgb(70, 70, 100)),
             );
         }
     }
@@ -1441,7 +1443,7 @@ fn draw_cell_coords(
     let top = origin.y + room_top_tiles as f32 * tile_h;
     let right = left + ROOM_WIDTH as f32 * tile_w;
     let bottom = top + ROOM_HEIGHT as f32 * tile_h;
-    let grid = Stroke::new(1.0, Color32::from_rgba_unmultiplied(220, 40, 40, 150));
+    let grid = Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(220, 40, 40, 150));
     for c in 0..=ROOM_WIDTH {
         let x = left + c as f32 * tile_w;
         painter.line_segment([Pos2::new(x, top), Pos2::new(x, bottom)], grid);
@@ -1666,7 +1668,7 @@ mod tests {
     fn state_with_no_root_has_no_levels() {
         let state = EditorState::new(None);
         assert!(state.root.is_none());
-        assert!(state.level_paths.is_empty());
+        assert_eq!(state.level_paths, [] as [std::path::PathBuf; 0]);
         assert!(state.loaded_level.is_none());
         assert!(state.layout.is_none());
     }

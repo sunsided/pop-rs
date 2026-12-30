@@ -176,9 +176,9 @@ pub enum TileKind {
     /// Vertical pillar segment — used for posts / columns.
     Posts = 3,
     Gate = 4,
-    /// Down-acting pressure plate (closes the gate it points at).
+    /// A pressure plate stuck in its pressed position; does nothing.
     DownPressPlate = 5,
-    /// Up-acting pressure plate (opens the gate it points at).
+    /// Pressure plate that shuts the gates it is wired to.
     PressPlate = 6,
     /// Wall panel with a floor below.
     PanelWithFloor = 7,
@@ -191,7 +191,7 @@ pub enum TileKind {
     PanelWithoutFloor = 12,
     Mirror = 13,
     Rubble = 14,
-    /// "U" pressure plate (used in palace-style levels).
+    /// Pressure plate that opens the gates and exits it is wired to.
     UPressPlate = 15,
     Exit = 16,
     Exit2 = 17,
@@ -575,6 +575,14 @@ impl Level {
         }
     }
 
+    /// Start in tile `block` of room `screen` instead, facing right
+    /// (`SUBS.S STARTKID`, level 3).
+    pub fn move_prince_start(&mut self, screen: u8, block: u8) {
+        self.info[INFO_KID_SCRN] = screen;
+        self.info[INFO_KID_BLOCK] = block;
+        self.info[INFO_KID_FACE] = 0xff;
+    }
+
     /// Sword spawn record, or `None` if `SwStartScrn` is `0` (no
     /// sword on this level). Levels 1, 3, 4, 6, etc. ship a sword; the
     /// demo / cutscene levels don't.
@@ -647,6 +655,42 @@ impl Level {
     #[must_use]
     pub fn link_map(&self) -> &[u8; LINKMAP_LEN] {
         &self.link_map
+    }
+
+    /// Ticks until the pressure plate with modifier `link` pops up again
+    /// (`MOVER.S gettimer`): it is down from 2 on, and for good at 31.
+    #[must_use]
+    pub fn plate_timer(&self, link: u8) -> u8 {
+        self.link_map[usize::from(link)] & 0x1f
+    }
+
+    /// Set [`Self::plate_timer`] (`MOVER.S chgtimer`).
+    pub fn set_plate_timer(&mut self, link: u8, ticks: u8) {
+        let entry = &mut self.link_map[usize::from(link)];
+        *entry = *entry & 0xe0 | ticks & 0x1f;
+    }
+
+    /// The `(room id, tile index)` of everything the pressure plate with
+    /// modifier `link` is wired to (`MOVER.S trigger`).
+    #[must_use]
+    pub fn plate_targets(&self, link: u8) -> Vec<(u8, usize)> {
+        let mut targets = Vec::new();
+        for (loc, map) in self
+            .link_loc
+            .iter()
+            .zip(self.link_map.iter())
+            .skip(usize::from(link))
+        {
+            if *loc == 0xff {
+                break;
+            }
+            let room = (map >> 5) << 2 | (loc >> 5) & 3;
+            targets.push((room, usize::from(loc & 0x1f)));
+            if loc & 0x80 != 0 {
+                break;
+            }
+        }
+        targets
     }
 }
 

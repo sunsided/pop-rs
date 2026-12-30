@@ -196,6 +196,13 @@ const _: () = assert!(LOOSE_A.len() == LOOSE_B_Y.len());
 /// Constant B-piece for loose floor.
 pub const LOOSE_B: u8 = 0x1b;
 
+/// Clears the front half of a floor piece while someone climbs onto it.
+pub const CU_MASK: u8 = 0x11;
+/// The floor's front half drawn over the climber.
+pub const CU_PIECE: u8 = 0x12;
+/// The same for palace posts and arches.
+pub const CU_POST: u8 = 0x0e;
+
 // ---------------------------------------------------------------------------
 // Spike animation frames (`BGDATA.S:118-122`).
 // ---------------------------------------------------------------------------
@@ -212,6 +219,15 @@ pub const SPIKE_B: [u8; 10] = [0x00, 0x23, 0x25, 0x27, 0x29, 0x2b, 0x29, 0x25, 0
 pub const SPIKE_EXT: usize = 5;
 /// Fully-retracted frame index (`must match MOVEDATA`).
 pub const SPIKE_RET: usize = 9;
+
+/// Bubbles in a flask, by animation frame (`GAMEBG.S bubble`).
+pub const BUBBLES: [u8; 8] = [0xaf, 0xb0, 0xb1, 0xb0, 0xaf, 0xb1, 0xb0, 0xaf];
+/// The tall flask for the rarer potions (`specialflask`).
+pub const SPECIAL_FLASK: u8 = 0x95;
+/// One unit of the strength meter (`bullet`).
+pub const METER_BULLET: u8 = 0x88;
+/// Clears the place of a lost one (`blank`).
+pub const METER_BLANK: u8 = 0x8c;
 
 // ---------------------------------------------------------------------------
 // Slicer (chomper) animation frames (`BGDATA.S:128-137`).

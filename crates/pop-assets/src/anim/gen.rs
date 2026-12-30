@@ -18,7 +18,7 @@ const HEADER: &str = "\
 // `anim::tests::generated_matches_a_fresh_parse` fails CI if this is stale.
 
 use super::check::{MARK, ODD_X, THIN};
-use super::{AnimFrame, AnimSequence, FrameDef};
+use super::{AnimFrame, AnimSequence, FrameDef, SeqOp};
 
 ";
 
@@ -114,6 +114,18 @@ pub(super) fn render_generated() -> String {
             "    AnimSequence::new({}, {:?}, {frames}, {loops_to}, {chains_to}),",
             s.id, s.name,
         );
+    }
+    out.push_str("];\n\n");
+
+    // The same table as the program the game runs.
+    let (code, entries) = super::parse::parse_program();
+    out.push_str("pub(super) static SEQ_CODE: &[SeqOp] = &[\n");
+    for op in code {
+        let _ = writeln!(out, "    SeqOp::{op:?},");
+    }
+    out.push_str("];\n\npub(super) static SEQ_ENTRY: &[(&str, u16)] = &[\n");
+    for (name, at) in entries {
+        let _ = writeln!(out, "    ({name:?}, {at}),");
     }
     out.push_str("];\n");
 
