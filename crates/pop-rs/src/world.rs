@@ -838,6 +838,7 @@ impl World {
         self.settle_strength();
         self.follow_kid();
         self.catch_foe();
+        self.open_last_exit();
         self.leave_level();
         self.run_clock();
         // The demo ends with him leaving, dying, or his part being over.
@@ -908,8 +909,7 @@ impl World {
         }
     }
 
-    /// The shadow comes out of the mirror, goes away, or turns into the kid;
-    /// opponents that died have their effect.
+    /// The shadow comes out of the mirror, goes away, or turns into the kid.
     fn meet_shadow(&mut self) {
         if std::mem::take(&mut self.duel.mirrored) {
             self.duel.sounds.push(Sound::MirrorCrack);
@@ -923,9 +923,12 @@ impl World {
             }
         }
         self.foe.take_if(|foe| foe.gone);
+    }
+
+    /// With the vizier dead the way to the princess is open.
+    fn open_last_exit(&mut self) {
         // In the demo it stays set: he runs on.
         if self.number == 13 && std::mem::take(&mut self.duel.beaten) {
-            // With the vizier dead the way to the princess is open.
             self.kid.flash = (Flash::White, 10);
             self.exit_open = 1;
             self.tell_time = true;
