@@ -4,16 +4,19 @@
 //! The disk is a plain sequence of 512-byte blocks. The game pretends that it
 //! is made of the tracks of its 5.25" version, 4.5 KB each, one side after the
 //! other (`RW1835.POP.S`). So an image in block order is all it takes: a
-//! ProDOS-ordered `.po` file, or a `.2mg` file around one.
+//! ProDOS-ordered `.po` file, or a `.2mg` file around one. A `.woz` file has the
+//! raw bits of the disk instead, which are decoded first.
 //!
-//! shortcut: no 5.25" images (`.woz`, `.nib`), add them for whoever has only
-//! that disk; the vendored sources are those of the 3.5" one.
+//! shortcut: no 5.25" images, add them for whoever has only that disk; the
+//! vendored sources are those of the 3.5" one.
 
 use std::path::Path;
 
 use thiserror::Error;
 
 use crate::draz::screen;
+
+mod woz;
 
 const BLOCK: usize = 512;
 /// 800 KB.
@@ -28,9 +31,13 @@ const SONGS: usize = 0x400;
 /// Errors returned from [`Disk::from_bytes`] and [`Disk::from_file`].
 #[derive(Debug, Error)]
 pub enum DiskError {
-    /// Neither an 800 KB image in block order nor a `.2mg` file around one.
-    #[error("not an image of an 800 KB disk in ProDOS (block) order")]
+    /// Neither an 800 KB image in block order, nor a `.2mg` file around one, nor
+    /// a `.woz` file (version 2) of a 3.5" disk.
+    #[error("not an image of an 800 KB disk (.po, .2mg or .woz)")]
     WrongFormat,
+    /// A block of a `.woz` file is missing or its checksum is wrong.
+    #[error("block {0} of the disk is damaged")]
+    Unreadable(usize),
     /// Some other disk.
     #[error("not the 3.5-inch disk of Prince of Persia")]
     WrongDisk,
@@ -85,8 +92,12 @@ impl Disk {
     ///
     /// # Errors
     ///
-    /// [`DiskError::WrongFormat`] or [`DiskError::WrongDisk`].
+    /// [`DiskError::WrongFormat`], [`DiskError::Unreadable`] or
+    /// [`DiskError::WrongDisk`].
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, DiskError> {
+        if woz::is_woz(bytes) {
+            return Self::from_bytes(&woz::blocks(bytes)?);
+        }
         // A `.2mg` file says where the blocks start, and that they are blocks.
         let word = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
         let start = if bytes.starts_with(b"2IMG") {

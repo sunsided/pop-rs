@@ -50,7 +50,7 @@ pub struct Args {
     /// opening scene and the demo play until a key is pressed.
     #[arg(long)]
     pub level: Option<u8>,
-    /// Image of the game's 3.5" disk (`.po` or `.2mg`), for the music and the
+    /// Image of the game's 3.5" disk (`.po`, `.2mg` or `.woz`), for the music and the
     /// title pictures.
     #[arg(long, value_name = "IMAGE")]
     pub disk: Option<PathBuf>,

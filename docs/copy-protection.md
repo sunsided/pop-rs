@@ -71,7 +71,7 @@ those disk images. What the vendored tree has and lacks:
 | Levels 0-14 | Complete; both copies in the tree are identical. |
 | Characters (`IMG.CHTAB1-7`) | Complete; no picture is cut off. |
 | Dungeon and palace backgrounds | Complete: `01 POP Source/Images/IMG.BGTAB{1,2}.{DUN,PAL}`, with identical copies in `04 Support/DRAZ/I`. |
-| Third background set (levels 7-9, 12, 13) | No final file. Most likely the dungeon again, see below. |
+| Third background set (levels 7-9, 12, 13) | No file of its own: it is the dungeon again, see below. |
 | Songs, title / prologue / epilogue pictures | Missing; only on the disk (`pop play --disk`). |
 
 ### Drafts are not truncated files
@@ -85,7 +85,10 @@ sword on the floor and seamless palace floors.
 ### The third background set
 
 `MISC.S:772 bgset1` gives levels 7-9, 12 and 13 a set of their own, on disk
-tracks 7-9. We draw them with the dungeon set, because:
+tracks 7-9. It is a second copy of the dungeon set. An image of the original
+3.5" disk shows it: tracks 7-9 of side B and tracks 5, 6 and 18 of side A are the
+same but for one byte, the picture count, which the game does not need. The
+sources had hinted at it:
 
 - The code only asks "is it the palace?" (`FRAMEADV.S`, `MOVER.S`,
   `GRAFIX.S`); set 2 is handled like the dungeon.
@@ -95,7 +98,7 @@ tracks 7-9. We draw them with the dungeon set, because:
 - The draft `TWR1` differs from the draft `DUN1` in four of 126 pictures, two
   of them stand-ins.
 
-Only a disk image could prove it.
+On that disk the levels are also byte for byte those of the vendored tree.
 
 Ref: <https://pferrie.epizy.com/misc/lowlevel14.htm> (Peter Ferrie,
 "Old School Hacks of the New School Hacks #14" — POP protection

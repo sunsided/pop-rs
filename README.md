@@ -26,9 +26,8 @@ Two bodies of Rust come out of this repository:
   the hour on the clock, sound effects, the demo and the princess's scenes.
   Games can be saved; the keys are listed in `crates/pop-cli/src/play.rs`.
   The music and the title, prologue and epilogue pictures are not in the
-  vendored sources. With an image of the original 3.5" disk (`.po` or `.2mg`)
-  the game takes them from there: `play --disk IMAGE`. So far this was only
-  tried with made-up disks.
+  vendored sources. With an image of the original 3.5" disk (`.po`, `.2mg` or `.woz`),
+  the game takes them from there: `play --disk IMAGE`.
   Try it with `task play` (or
   `cargo run -p pop-cli --bin pop --features game -- play`); add `--level 3` to
   start there. On Linux the build needs the ALSA headers (`libasound2-dev`).
